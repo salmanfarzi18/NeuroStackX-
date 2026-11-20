@@ -1,0 +1,38 @@
+[
+  {
+    "category": "Financial Risk",
+    "severity": "LOW",
+    "description": "Proposed actions are well within the allocated departmental budget.",
+    "mitigation": "Maintain standard automated budget tracking."
+  },
+  {
+    "category": "Inventory Risk",
+    "severity": "MEDIUM",
+    "description": "Stock levels for key SKUs may dip near safety stock boundaries before replenishment.",
+    "mitigation": "Expedite vendor PO #8892 if demand spikes unexpectedly."
+  },
+  {
+    "category": "Supply Chain Risk",
+    "severity": "LOW",
+    "description": "All primary suppliers are reporting normal lead times.",
+    "mitigation": "None required."
+  },
+  {
+    "category": "Operational Risk",
+    "severity": "LOW",
+    "description": "Warehouse capacity is adequate for incoming stock.",
+    "mitigation": "Standard cross-docking procedures."
+  },
+  {
+    "category": "Confidence Risk",
+    "severity": "LOW",
+    "description": "Overall Confidence is 97.8%.",
+    "mitigation": "Automated approval permitted."
+  },
+  {
+    "category": "Business Impact",
+    "severity": "MEDIUM",
+    "description": "Failure to execute could result in minor stockouts and lost revenue.",
+    "mitigation": "Execute plan as proposed."
+  }
+]

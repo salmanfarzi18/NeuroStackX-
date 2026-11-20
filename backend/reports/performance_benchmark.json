@@ -1,0 +1,38 @@
+{
+    "timestamp": "2026-07-05T10:34:34.936394+00:00",
+    "total_tested": 5,
+    "passed": 5,
+    "failed": 0,
+    "results": [
+        {
+            "metric": "Dashboard Load",
+            "time_seconds": 0.10069465637207031,
+            "target_seconds": 2.0,
+            "status": "PASS"
+        },
+        {
+            "metric": "AI Response",
+            "time_seconds": 0.19028067588806152,
+            "target_seconds": 5.0,
+            "status": "PASS"
+        },
+        {
+            "metric": "Report Generation",
+            "time_seconds": 0.05396676063537598,
+            "target_seconds": 15.0,
+            "status": "PASS"
+        },
+        {
+            "metric": "Agent Runtime",
+            "time_seconds": 4.429853677749634,
+            "target_seconds": 10.0,
+            "status": "PASS"
+        },
+        {
+            "metric": "API Response (Products List)",
+            "time_seconds": 0.019078969955444336,
+            "target_seconds": 0.5,
+            "status": "PASS"
+        }
+    ]
+}

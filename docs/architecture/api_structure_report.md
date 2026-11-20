@@ -1,0 +1,92 @@
+# Frontend API Structure Map
+
+Here is the complete map of exported methods in `frontend/src/lib/api.ts`:
+
+- `api.auth.login(username, password)`
+- `api.auth.me()`
+- `api.products.list()`
+- `api.products.get(id)`
+- `api.products.create(data)`
+- `api.products.update(id, data)`
+- `api.products.delete(id)`
+- `api.suppliers.list()`
+- `api.suppliers.create(data)`
+- `api.suppliers.update(id, data)`
+- `api.suppliers.delete(id)`
+- `api.inventory.list()`
+- `api.inventory.listLowStock()`
+- `api.inventory.update(productId, data)`
+- `api.inventory.adjust(productId, change)`
+- `api.sales.list()`
+- `api.sales.create(data)`
+- `api.expenses.list()`
+- `api.expenses.create(data)`
+- `api.expenses.delete(id)`
+- `api.dashboard.getSummary()`
+- `api.dashboard.getWidgets()`
+- `api.dashboard.getCharts()`
+- `api.ai.getForecasts()`
+- `api.ai.getRecommendations()`
+- `api.ai.updateRecommendation(id, status)`
+- `api.ai.getDecisions()`
+- `api.ai.updateDecision(id, status)`
+- `api.users.list()`
+- `api.users.create(data)`
+- `api.users.update(id, data)`
+- `api.users.delete(id)`
+- `api.forecast.list()`
+- `api.forecast.get(id)`
+- `api.forecast.topDemand()`
+- `api.forecast.stockoutRisk()`
+- `api.forecast.run()`
+- `api.agents.runAll()`
+- `api.agents.getStatuses()`
+- `api.agents.getCollaborationLogs()`
+- `api.agents.getAllRecommendations()`
+- `api.agents.getRecommendationsByAgent(agentId)`
+- `api.agents.updateRecommendationStatus(id, status)`
+- `api.agents.inventory.run()`
+- `api.agents.inventory.recommendations()`
+- `api.agents.cost.run()`
+- `api.agents.cost.recommendations()`
+- `api.agents.risk.run()`
+- `api.agents.risk.assessments()`
+- `api.agents.risk.matrix()`
+- `api.agents.slowMoving.run()`
+- `api.agents.slowMoving.promotions()`
+- `api.agents.executive.run()`
+- `api.agents.executive.decisions()`
+- `api.agents.executive.highPriority()`
+- `api.agents.executive.conflicts()`
+- `api.agents.executive.simulations()`
+- `api.agents.executive.knowledgeBase()`
+- `api.agents.procurement.run()`
+- `api.agents.procurement.plans()`
+- `api.agents.assistant.chat(message)`
+- `api.agents.assistant.explainDecision(id)`
+- `api.agents.assistant.explainProcurement(id)`
+- `api.agents.assistant.explainAgent(agent)`
+- `api.agents.assistant.executiveSummary()`
+- `api.agents.assistant.insights()`
+- `api.agents.assistant.generateReport(reportType, fileFormat)`
+- `api.agents.assistant.reports()`
+- `api.agents.assistant.settings()`
+- `api.agents.assistant.updateSetting(key, value)`
+- `api.assistant.chat(message)` (Duplicate of above)
+- `api.assistant.explainDecision(id)` (Duplicate of above)
+- `api.assistant.explainProcurement(id)` (Duplicate of above)
+- `api.assistant.explainAgent(agent)` (Duplicate of above)
+- `api.assistant.executiveSummary()` (Duplicate of above)
+- `api.assistant.insights()` (Duplicate of above)
+- `api.assistant.generateReport(reportType, fileFormat)` (Duplicate of above)
+- `api.assistant.reports()` (Duplicate of above)
+- `api.assistant.settings()` (Duplicate of above)
+- `api.assistant.updateSetting(key, value)` (Duplicate of above)
+- `api.registration.lookupBarcode(barcode)`
+- `api.registration.registerBatch(data)`
+- `api.registration.getAllBatches()`
+- `api.registration.getBatchesForProduct(productId)`
+- `api.registration.getBatch(batchId)`
+- `api.registration.updateBatch(batchId, quantity)`
+- `api.registration.deleteBatch(batchId)`
+- `api.registration.getStats()`

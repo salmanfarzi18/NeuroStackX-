@@ -1,0 +1,289 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    /* Base Color Tokens - Light Mode */
+    --background: 220 33% 98%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --primary: 255 76% 62%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 226 100% 97%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 215 16% 47%;
+    --muted-foreground: 215 20% 65%;
+    --border: 214 32% 91%;
+    --radius: 0.875rem;
+
+    /* NeuroStackX Design System Tokens - Light Palette */
+    --bg-app: #F5F7FB;
+    --bg-card: #FFFFFF;
+    --bg-card-hover: #FAFBFE;
+    --bg-surface: #FFFFFF;
+    --bg-surface-elevated: #F8FAFC;
+    --bg-header: rgba(255, 255, 255, 0.85);
+    --bg-sidebar: rgba(255, 255, 255, 0.9);
+    --bg-input: #FFFFFF;
+    --bg-input-focus: #FFFFFF;
+    --bg-dropdown: #FFFFFF;
+    --bg-modal: #FFFFFF;
+    --bg-hover: #F1F5F9;
+    --bg-active: #EEF2FF;
+    --bg-table-header: #F8FAFC;
+    --bg-table-row-hover: #F8FAFC;
+
+    --border-app: #E2E8F0;
+    --border-subtle: #F1F5F9;
+    --border-focus: #7652E8;
+
+    --text-primary: #172033;
+    --text-secondary: #475569;
+    --text-muted: #5A677A;
+    --text-placeholder: #64748B;
+
+    --primary-purple: #7652E8;
+    --primary-purple-hover: #633EDB;
+    --primary-purple-light: #EEF2FF;
+    --primary-purple-subtle: rgba(118, 82, 232, 0.05);
+
+    --btn-primary: #7652E8;
+    --btn-primary-hover: #633EDB;
+    --btn-success: #15803D;
+    --btn-error: #DC2626;
+    --btn-info: #2563EB;
+
+    --state-success: #15803D;
+    --state-success-bg: #DCFCE7;
+    --state-success-border: #BBF7D0;
+
+    --state-warning: #B45309;
+    --state-warning-bg: #FEF3C7;
+    --state-warning-border: #FDE68A;
+
+    --state-error: #DC2626;
+    --state-error-bg: #FFF5F5;
+    --state-error-border: #FECACA;
+
+    --state-info: #2563EB;
+    --state-info-bg: #EFF6FF;
+    --state-info-border: #BFDBFE;
+
+    --chart-grid: rgba(226, 232, 240, 0.8);
+    --chart-axis: #64748B;
+    --chart-tooltip-bg: #FFFFFF;
+    --chart-tooltip-border: #E2E8F0;
+    --chart-tooltip-text: #172033;
+
+    --shadow-soft: 0 4px 20px -2px rgba(15, 23, 42, 0.04), 0 2px 6px -1px rgba(15, 23, 42, 0.02);
+    --shadow-elevated: 0 10px 30px -4px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.03);
+  }
+
+  .dark {
+    /* Base Color Tokens - Dark Mode */
+    --background: 222 47% 11%;
+    --foreground: 210 40% 98%;
+    --card: 217 33% 17%;
+    --card-foreground: 210 40% 98%;
+    --primary: 255 92% 76%;
+    --primary-foreground: 222 47% 11%;
+    --secondary: 217 33% 22%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217 19% 27%;
+    --muted-foreground: 215 20% 65%;
+    --border: 217 19% 27%;
+
+    /* NeuroStackX Design System Tokens - Dark Palette */
+    --bg-app: #111827;
+    --bg-card: #1F2937;
+    --bg-card-hover: #263344;
+    --bg-surface: #1F2937;
+    --bg-surface-elevated: #273449;
+    --bg-header: rgba(31, 41, 55, 0.85);
+    --bg-sidebar: rgba(26, 34, 48, 0.92);
+    --bg-input: #172033;
+    --bg-input-focus: #1E293B;
+    --bg-dropdown: #1F2937;
+    --bg-modal: #1F2937;
+    --bg-hover: #2D3748;
+    --bg-active: #2D3748;
+    --bg-table-header: #172033;
+    --bg-table-row-hover: #273449;
+
+    --border-app: #374151;
+    --border-subtle: #2D3748;
+    --border-focus: #A78BFA;
+
+    --text-primary: #F9FAFB;
+    --text-secondary: #B4C0D0;
+    --text-muted: #94A3B8;
+    --text-placeholder: #94A3B8;
+
+    --primary-purple: #A78BFA;
+    --primary-purple-hover: #C4B5FD;
+    --primary-purple-light: rgba(167, 139, 250, 0.15);
+    --primary-purple-subtle: rgba(167, 139, 250, 0.08);
+
+    --btn-primary: #7652E8;
+    --btn-primary-hover: #633EDB;
+    --btn-success: #15803D;
+    --btn-error: #DC2626;
+    --btn-info: #2563EB;
+
+    --state-success: #4ADE80;
+    --state-success-bg: rgba(74, 222, 128, 0.12);
+    --state-success-border: rgba(74, 222, 128, 0.25);
+
+    --state-warning: #FBBF24;
+    --state-warning-bg: rgba(251, 191, 36, 0.12);
+    --state-warning-border: rgba(251, 191, 36, 0.25);
+
+    --state-error: #F87171;
+    --state-error-bg: rgba(248, 113, 113, 0.08);
+    --state-error-border: rgba(248, 113, 113, 0.25);
+
+    --state-info: #60A5FA;
+    --state-info-bg: rgba(96, 165, 250, 0.08);
+    --state-info-border: rgba(96, 165, 250, 0.25);
+
+    --chart-grid: rgba(55, 65, 81, 0.6);
+    --chart-axis: #9CA3AF;
+    --chart-tooltip-bg: #1F2937;
+    --chart-tooltip-border: #374151;
+    --chart-tooltip-text: #F9FAFB;
+
+    --shadow-soft: 0 4px 20px -2px rgba(0, 0, 0, 0.35), 0 2px 6px -1px rgba(0, 0, 0, 0.2);
+    --shadow-elevated: 0 10px 30px -4px rgba(0, 0, 0, 0.5), 0 4px 12px -2px rgba(0, 0, 0, 0.3);
+  }
+}
+
+body {
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ==========================================================================
+   Design System Utility Classes (Light & Dark Adaptive)
+   ========================================================================== */
+
+.bg-app {
+  background-color: var(--bg-app);
+}
+
+.bg-card-custom {
+  background-color: var(--bg-card);
+}
+
+.bg-surface-elevated {
+  background-color: var(--bg-surface-elevated);
+}
+
+.border-app {
+  border-color: var(--border-app);
+}
+
+.text-primary-custom {
+  color: var(--text-primary);
+}
+
+.text-secondary-custom {
+  color: var(--text-secondary);
+}
+
+.text-muted-custom {
+  color: var(--text-muted);
+}
+
+/* Glass Panels & Surfaces */
+.glass-panel {
+  background: var(--bg-header);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-app);
+  box-shadow: var(--shadow-soft);
+}
+
+.glass-card {
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-app);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+  color: var(--text-primary);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-card:hover {
+  border-color: var(--primary-purple);
+  box-shadow: var(--shadow-elevated);
+}
+
+.glass-elevation-1 {
+  background: var(--bg-card);
+  border: 1px solid var(--border-app);
+  box-shadow: var(--shadow-soft);
+}
+
+.glass-elevation-2 {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-app);
+  box-shadow: var(--shadow-soft);
+}
+
+.glass-elevation-3 {
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-app);
+  box-shadow: var(--shadow-elevated);
+}
+
+/* Shimmer Loading */
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+
+.shimmer {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-hover);
+}
+
+.shimmer::after {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.15) 20%,
+    rgba(255, 255, 255, 0.3) 60%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: shimmer 1.6s infinite;
+  content: '';
+}
+
+/* Clean Enterprise Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-app);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-app);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}

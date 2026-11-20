@@ -1,0 +1,46 @@
+{
+    "training_date": "2026-06-20T19:18:40.757806",
+    "model_version": "3.0.0",
+    "feature_set": [
+        "price",
+        "current_stock",
+        "reorder_point",
+        "sales_last_7d",
+        "sales_last_14d",
+        "sales_last_30d",
+        "rolling_mean_7d",
+        "rolling_mean_30d",
+        "growth_rate",
+        "velocity_class",
+        "sales_frequency",
+        "day_of_week",
+        "day_of_month",
+        "month"
+    ],
+    "horizons": {
+        "7d": {
+            "model_type": "xgboost",
+            "dataset_size": 666,
+            "mae": 45.781332861131695,
+            "rmse": 54.69974750810635,
+            "mape": 0.7270846207936604,
+            "confidence_score": 0.5
+        },
+        "14d": {
+            "model_type": "xgboost",
+            "dataset_size": 624,
+            "mae": 98.47553754419089,
+            "rmse": 116.93471965855585,
+            "mape": 0.536823596095755,
+            "confidence_score": 0.5
+        },
+        "30d": {
+            "model_type": "xgboost",
+            "dataset_size": 528,
+            "mae": 207.59464716067853,
+            "rmse": 240.0579323523799,
+            "mape": 0.6048116242444075,
+            "confidence_score": 0.5
+        }
+    }
+}

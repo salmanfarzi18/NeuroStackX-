@@ -1,0 +1,277 @@
+{
+    "timestamp": "2026-06-22T07:13:54.462527",
+    "total_tested": 45,
+    "passed": 45,
+    "failed": 0,
+    "results": [
+        {
+            "endpoint": "/api/dashboard/summary",
+            "auth": "none",
+            "status": "PASS (401)"
+        },
+        {
+            "endpoint": "/api/auth/me",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/users/",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/products/",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/products/1",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/suppliers/",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/inventory/",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/inventory/low-stock",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/sales/",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/expenses/",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/dashboard/summary",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/dashboard/widgets",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/dashboard/charts",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/dashboard/forecasts",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/dashboard/recommendations",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/dashboard/decisions",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/forecast/all",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/forecast/product/1",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/forecast/top-demand",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/forecast/stockout-risk",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/inventory/recommendations",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/cost/recommendations",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/risk/assessments",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/risk/matrix",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/slow-moving/promotions",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/executive/decisions",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/executive/product/1",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/executive/high-priority",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/executive/conflicts",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/executive/simulations",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/executive/knowledge-base",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/procurement/plans",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/ai/explain-decision/1",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/ai/explain-procurement/1",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/ai/explain-agent/demand_agent",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/ai/executive-summary",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/ai/insights",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/ai/reports",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/ai/reports/download/1",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/ai/settings",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/orchestrator/status",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/orchestrator/collaboration-logs",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/orchestrator/recommendations",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/orchestrator/recommendations/by-agent/inventory_agent",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/",
+            "auth": "bearer",
+            "status_code": 200,
+            "status": "PASS"
+        }
+    ]
+}

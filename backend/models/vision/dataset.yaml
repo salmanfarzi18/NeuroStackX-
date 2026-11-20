@@ -1,0 +1,6 @@
+names:
+  0: jimjam
+  1: lays
+path: C:\project\Multi-Agent AI-Powered Warehouse\vision\dataset
+train: .
+val: .

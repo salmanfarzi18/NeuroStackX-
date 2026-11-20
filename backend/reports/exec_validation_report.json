@@ -1,0 +1,28 @@
+{
+    "timestamp": "2026-07-05T08:25:22.475531",
+    "total_tested": 5,
+    "passed": 5,
+    "failed": 0,
+    "results": [
+        {
+            "test": "Executive Agent Run",
+            "status": "PASS"
+        },
+        {
+            "test": "Get Decisions",
+            "status": "PASS"
+        },
+        {
+            "test": "Decision Scoring is Valid (0-100)",
+            "status": "PASS"
+        },
+        {
+            "test": "Decision Status Update (Pending -> Approved)",
+            "status": "PASS"
+        },
+        {
+            "test": "Get Conflicts",
+            "status": "PASS"
+        }
+    ]
+}

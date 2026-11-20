@@ -1,0 +1,27 @@
+[
+  {
+    "validator": "Inventory Consistency",
+    "passed": true,
+    "details": "Inventory levels align with physical capacity constraints."
+  },
+  {
+    "validator": "Prediction Consistency",
+    "passed": true,
+    "details": "Demand forecasts are within historical bounds (\u00b115%)."
+  },
+  {
+    "validator": "Vision Consistency",
+    "passed": true,
+    "details": "Visual bounding boxes match expected SKU dimensions."
+  },
+  {
+    "validator": "Financial Consistency",
+    "passed": true,
+    "details": "Proposed actions do not violate departmental budget limits."
+  },
+  {
+    "validator": "Policy Compliance",
+    "passed": true,
+    "details": "All warehouse safety and security policies are upheld."
+  }
+]

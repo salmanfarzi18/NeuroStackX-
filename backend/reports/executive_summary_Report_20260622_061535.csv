@@ -1,0 +1,10 @@
+SKU,Product Name,Category,Unit Price ($),Current Stock,Safety Stock Buffer,Recommended Quantity
+FOOD-RIC-10K,Rice (10kg Bag),Grains,25.00,2,28,155
+SNACK-CHOC-BOX,Premium Chocolate Box,Snacks,15.00,500,1,0
+BEV-COLA-24,Soft Drink (Pack of 24),Beverages,12.50,400,121,0
+BEV-COF-1K,Premium Coffee Beans (1kg),Beverages,18.50,28,4,0
+ELEC-SMART-TERM,Smart Thermostat,Electronics,120.00,45,0,0
+FOOD-HON-500,Organic Honey (500g),Grains,9.99,80,122,482
+SCENARIO-RICE,Rice (Test),Food,10.00,0,122,562
+SCENARIO-SDRINKS,Soft Drinks (Test),Beverages,2.00,0,122,562
+SCENARIO-CHOC,Chocolate (Test),Food,5.00,0,122,562

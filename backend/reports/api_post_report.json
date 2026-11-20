@@ -1,0 +1,56 @@
+{
+    "timestamp": "2026-06-22T06:15:11.539841",
+    "total_tested": 8,
+    "passed": 8,
+    "failed": 0,
+    "results": [
+        {
+            "endpoint": "/api/auth/login-form",
+            "method": "POST",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/products/",
+            "method": "POST",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/products/7",
+            "method": "PUT",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/products/7",
+            "method": "DELETE",
+            "status_code": 204,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/orchestrator/run-all",
+            "method": "POST",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/executive/run",
+            "method": "POST",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/agents/procurement/run",
+            "method": "POST",
+            "status_code": 200,
+            "status": "PASS"
+        },
+        {
+            "endpoint": "/api/ai/generate-report",
+            "method": "POST",
+            "status_code": 200,
+            "status": "PASS"
+        }
+    ]
+}

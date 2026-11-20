@@ -1,0 +1,87 @@
+# ==============================================================================
+# NeuroStackX - Root Git Ignore
+# ==============================================================================
+
+# Node / Frontend
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+out/
+**/out/
+build/
+dist/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+
+# Python / Backend
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv/
+**/venv/
+**/.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.mplconfig_tmp/
+**/.mplconfig_tmp/
+mplconfig/
+**/*.egg-info/
+develop-eggs/
+eggs/
+.eggs/
+parts/
+var/
+sdist/
+wheels/
+
+# Databases & Runtime State (Prevent pushing massive 100MB+ binary DBs)
+*.db
+*.sqlite
+*.sqlite3
+warehouse.db
+backend/warehouse.db
+app.db
+backend/app.db
+
+# Logs & Temporary Files
+logs/
+**/logs/
+*.log
+scratch/
+**/scratch/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Environment Variables & Secrets
+.env
+.env.*
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+!.env.example
+!backend/.env.example
+
+# IDE & OS Files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+*.sublime-project
+*.sublime-workspace

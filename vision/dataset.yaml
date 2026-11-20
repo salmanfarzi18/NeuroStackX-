@@ -1,0 +1,7 @@
+path: C:\project\Multi-Agent AI-Powered Warehouse\vision
+train: train/images
+val: valid/images
+test: test/images
+
+names:
+  0: jimjam

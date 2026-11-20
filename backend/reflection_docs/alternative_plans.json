@@ -1,0 +1,30 @@
+[
+  {
+    "rank": 1,
+    "title": "Primary Recommendation (Execution Plan)",
+    "cost": 1500.0,
+    "risk": "LOW",
+    "confidence": 0.95
+  },
+  {
+    "rank": 2,
+    "title": "Alternative 1: Cost Optimized",
+    "cost": 800.0,
+    "risk": "MEDIUM",
+    "confidence": 0.82
+  },
+  {
+    "rank": 3,
+    "title": "Alternative 2: Risk Minimization",
+    "cost": 3200.0,
+    "risk": "LOW",
+    "confidence": 0.9
+  },
+  {
+    "rank": 4,
+    "title": "Alternative 3: Aggressive Execution",
+    "cost": 5000.0,
+    "risk": "HIGH",
+    "confidence": 0.65
+  }
+]

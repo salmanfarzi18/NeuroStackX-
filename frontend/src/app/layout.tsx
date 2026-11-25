@@ -1,9 +1,20 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
+const description = "Connect inventory, computer vision, forecasting, and operational decisions in one warehouse workspace.";
+const site = process.env.NEUROSTACK_SITE_URL;
+
 export const metadata: Metadata = {
-  title: "NeuroStackX",
-  description: "Autonomous Multi-Agent AI-Powered Warehouse Management and Analytics Platform",
+  title: { default: 'NeuroStack | Intelligence. Connected.', template: '%s | NeuroStack' },
+  description,
+  icons: { icon: '/neurostack-mark.svg' },
+  ...(site && { metadataBase: new URL(site), alternates: { canonical: '/' } }),
+  openGraph: {
+    title: 'NeuroStack | Intelligence. Connected.',
+    description,
+    type: 'website',
+    ...(site && { images: ['/warehouse-aisle.webp'] }),
+  },
 };
 
 export default function RootLayout({

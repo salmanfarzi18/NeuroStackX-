@@ -12,6 +12,9 @@ from app.core.security import get_password_hash
 from app.models import models
 
 def seed_db():
+    from app.core.config import settings
+    if settings.is_production:
+        raise RuntimeError("The development seed cannot run in production.")
     print("Initializing database schema...")
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()

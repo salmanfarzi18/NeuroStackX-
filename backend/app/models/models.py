@@ -16,6 +16,35 @@ class User(Base):
     # Relationships
     decisions = relationship("AgentDecision", back_populates="approved_by")
 
+class BrowserSession(Base):
+    __tablename__ = "browser_sessions"
+
+    id = Column(String(36), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    expires_at = Column(DateTime, index=True, nullable=False)
+
+
+class PasswordReset(Base):
+    __tablename__ = "password_resets"
+
+    token_hash = Column(String(64), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    expires_at = Column(DateTime, index=True, nullable=False)
+    used_at = Column(DateTime, nullable=True)
+
+
+class PublicInquiry(Base):
+    __tablename__ = "public_inquiries"
+
+    reference = Column(String(36), primary_key=True)
+    purpose = Column(String(12), nullable=False)
+    name = Column(String(100), nullable=False)
+    email = Column(String(254), nullable=False)
+    organization = Column(String(160), nullable=True)
+    message = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
 class Supplier(Base):
     __tablename__ = "suppliers"
 

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../../../lib/api';
+import { warehouseSocketUrl } from '../../../lib/api-origin';
 import { useAuthStore } from '../../../store/auth';
 import { useToast } from '../../../components/ui/toast';
 import { useChartTheme } from '../../../components/ui/chart-theme';
@@ -331,11 +332,7 @@ export default function WarehouseTwinDashboard() {
     let isMounted = true;
 
     try {
-      const protocol = typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const host = typeof window !== 'undefined' ? (window.location.hostname || '127.0.0.1') : '127.0.0.1';
-      const wsUrl = `${protocol}//${host}:8000/api/iot/ws`;
-
-      ws = new WebSocket(wsUrl);
+      ws = new WebSocket(warehouseSocketUrl());
 
       ws.onopen = () => {
         // Connected to IoT WebSocket stream

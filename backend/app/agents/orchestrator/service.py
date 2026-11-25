@@ -269,7 +269,9 @@ class OrchestratorService:
                 "or risk mitigation. Make it sound insightful and consultant-grade."
             )
             res = llm.generate_response(prompt, "You are a warehouse executive strategy AI.")
-            insight_text = res.get("text", "Optimized replenishment cycles are projected to reduce total inventory carrying costs by 4% next week.")
+            if not res.get("sources"):
+                return
+            insight_text = res["text"]
             
             insight = InsightOfTheDay(insight_text=insight_text)
             self.db.add(insight)

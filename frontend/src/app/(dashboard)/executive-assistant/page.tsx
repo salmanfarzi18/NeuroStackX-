@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { api } from '@/lib/api';
-import { useAuthStore } from '../../../store/auth';
+import { apiBaseUrl } from '../../../lib/api-origin';
 import { 
   Send, BrainCircuit, Activity, FileText, Download, Info, RefreshCw, HelpCircle, User
 } from 'lucide-react';
@@ -11,10 +11,10 @@ export default function ExecutiveAssistant() {
   const [messages, setMessages] = useState<any[]>([
     {
       role: 'assistant',
-      text: "Hello! I am your NeuroStackX Executive AI Assistant. Ask me anything about inventory stock levels, active forecasting trends, supplier cost efficiency, or procurement plans. For example:\n- 'Why was Rice reordered?'\n- 'What is our current Warehouse Intelligence Score?'\n- 'Show active cost saving opportunities'",
-      confidence: 1.0,
-      sources: ['Knowledge Base'],
-      provider: 'System default'
+      text: 'Ask about stock levels, batches nearing expiry, or recorded demand forecasts.',
+      confidence: null,
+      sources: [],
+      provider: null
     }
   ]);
   const [inputText, setInputText] = useState('');
@@ -22,7 +22,6 @@ export default function ExecutiveAssistant() {
   const [summary, setSummary] = useState<any | null>(null);
   const [reports, setReports] = useState<any[]>([]);
   const [generatingReport, setGeneratingReport] = useState(false);
-  const [reportType, setReportType] = useState('Inventory');
   const [fileFormat, setFileFormat] = useState('PDF');
   
   const chatEndRef = useRef<HTMLDivElement>(null);
@@ -56,7 +55,7 @@ export default function ExecutiveAssistant() {
 
   const handleSend = async (textToSend?: string) => {
     const queryText = textToSend || inputText;
-    if (!queryText.trim()) return;
+    if (!queryText.trim() || sending) return;
 
     if (!textToSend) {
       setInputText('');
@@ -66,7 +65,9 @@ export default function ExecutiveAssistant() {
     setSending(true);
 
     try {
-      const response = await api.assistant.chat(queryText);
+      const history = messages.slice(1).filter(turn => turn.provider !== 'Unavailable').slice(-8)
+        .map(turn => ({ role: turn.role, content: String(turn.text).slice(0, 2000) }));
+      const response = await api.assistant.chat(queryText, history);
       setMessages(prev => [...prev, {
         role: 'assistant',
         text: response.text,
@@ -78,10 +79,10 @@ export default function ExecutiveAssistant() {
       console.warn(e.message || e);
       setMessages(prev => [...prev, {
         role: 'assistant',
-        text: 'Error communicating with AI assistant. Make sure the backend server is running and the database migration is complete.',
-        confidence: 0.0,
-        sources: ['Error Handler'],
-        provider: 'System error fallback'
+        text: 'The assistant couldn’t process that request. Try again or open the relevant workspace module.',
+        confidence: null,
+        sources: [],
+        provider: 'Unavailable'
       }]);
     } finally {
       setSending(false);
@@ -92,7 +93,7 @@ export default function ExecutiveAssistant() {
     e.preventDefault();
     setGeneratingReport(true);
     try {
-      await api.assistant.generateReport(reportType, fileFormat);
+      await api.assistant.generateReport('Inventory', fileFormat);
       await fetchReports();
     } catch (e: any) {
       alert(`Report Generation Failed: ${e.message}`);
@@ -103,16 +104,7 @@ export default function ExecutiveAssistant() {
 
   const handleDownload = async (id: number, name: string) => {
     try {
-      const token = useAuthStore.getState().token;
-      const apiBaseUrl = typeof window !== 'undefined' 
-        ? `http://${window.location.hostname}:8000/api` 
-        : 'http://127.0.0.1:8000/api';
-      
-      const response = await fetch(`${apiBaseUrl}/ai/reports/download/${id}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
+      const response = await fetch(`${apiBaseUrl()}/ai/reports/download/${id}`, { cache: 'no-store' });
       
       if (!response.ok) {
         throw new Error('Failed to download report file from server');
@@ -288,19 +280,7 @@ export default function ExecutiveAssistant() {
           <p className="text-xs text-[var(--text-secondary)]">Generate and export fully detailed PDF, Excel, or CSV report sheets.</p>
           
           <form onSubmit={handleGenerateReport} className="space-y-3">
-            <div>
-              <label className="block text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">Report Data Scope</label>
-              <select 
-                value={reportType}
-                onChange={e => setReportType(e.target.value)}
-                className="w-full bg-[var(--bg-input)] border border-[var(--border-app)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-focus)]"
-              >
-                <option value="Inventory">Inventory Health & SKU Levels</option>
-                <option value="Cost">Supplier Cost Recommendations</option>
-                <option value="Risk">Risk Assessments & Mitigations</option>
-                <option value="Procurement">Procurement Plans & Savings</option>
-              </select>
-            </div>
+            <p className="text-xs text-[var(--text-secondary)]">Inventory health and SKU levels</p>
             
             <div>
               <label className="block text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">Export File Format</label>

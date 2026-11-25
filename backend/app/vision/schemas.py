@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional
 from datetime import datetime
 
@@ -75,4 +75,4 @@ class VisionStatisticsResponse(BaseModel):
     mismatch_trends: List[dict] = []
 
 class VisionCaptureRequest(BaseModel):
-    image_data: str
+    image_data: str = Field(min_length=32, max_length=6_000_000)

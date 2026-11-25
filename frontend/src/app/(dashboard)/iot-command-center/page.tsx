@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../../../lib/api';
+import { warehouseSocketUrl } from '../../../lib/api-origin';
 import { useAuthStore } from '../../../store/auth';
 import { useToast } from '../../../components/ui/toast';
 import { useChartTheme } from '../../../components/ui/chart-theme';
@@ -205,12 +206,8 @@ export default function IoTCommandCenter() {
       socketRef.current.close();
     }
 
-    const host = typeof window !== 'undefined' ? window.location.hostname : '127.0.0.1';
-    const wsHost = host === 'localhost' ? '127.0.0.1' : host;
-    const wsUrl = `ws://${wsHost}:8000/api/iot/ws`;
     
-    logger_info(`Connecting to WebSocket: ${wsUrl}`);
-    const socket = new WebSocket(wsUrl);
+    const socket = new WebSocket(warehouseSocketUrl());
     socketRef.current = socket;
 
     socket.onopen = () => {

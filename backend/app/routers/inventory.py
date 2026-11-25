@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 from typing import List
 from datetime import datetime, timezone
@@ -13,6 +14,7 @@ router = APIRouter(prefix="/inventory", tags=["inventory"])
 # Write/adjust access for admin, manager, staff (staff can adjust stock levels on receiving or shipping)
 write_access = check_role(["admin", "manager", "staff"])
 
+@router.get("", response_model=List[schemas.InventoryResponse], include_in_schema=False)
 @router.get("/", response_model=List[schemas.InventoryResponse])
 def read_inventory(
     db: Session = Depends(get_db),
@@ -56,16 +58,29 @@ def adjust_stock(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(write_access)
 ):
-    inventory = db.query(models.Inventory).filter(models.Inventory.product_id == product_id).first()
-    if not inventory:
+    records = db.query(models.Inventory).filter(models.Inventory.product_id == product_id).limit(2).all()
+    if not records:
         raise HTTPException(status_code=404, detail="Inventory record not found")
-        
-    new_qty = inventory.quantity_on_hand + adjustment.quantity_change
-    if new_qty < 0:
-        raise HTTPException(status_code=400, detail="Insufficient stock. Cannot adjust below zero.")
-        
-    inventory.quantity_on_hand = new_qty
-    inventory.last_updated = datetime.now(timezone.utc)
+    if len(records) > 1:
+        raise HTTPException(status_code=409, detail="This product has stock in multiple warehouses. Use a warehouse-specific workflow.")
+    inventory = records[0]
+    delta = adjustment.quantity_change
+    if delta == 0:
+        raise HTTPException(status_code=422, detail="Enter a non-zero quantity adjustment.")
+    result = db.execute(update(models.Inventory).where(
+        models.Inventory.id == inventory.id,
+        models.Inventory.quantity_on_hand + delta >= 0,
+        models.Inventory.quantity_on_hand + delta <= 2_000_000_000,
+    ).values(
+        quantity_on_hand=models.Inventory.quantity_on_hand + delta,
+        last_updated=datetime.now(timezone.utc),
+    ).execution_options(synchronize_session=False))
+    if result.rowcount != 1:
+        raise HTTPException(status_code=409, detail="This adjustment would move stock outside its allowed range.")
+    db.add(models.InventoryRegistrationLog(
+        product_id=product_id, action="INVENTORY_INCREASE" if delta > 0 else "INVENTORY_DECREASE",
+        quantity=abs(delta), performed_by=current_user.username,
+    ))
     db.commit()
     db.refresh(inventory)
     return inventory

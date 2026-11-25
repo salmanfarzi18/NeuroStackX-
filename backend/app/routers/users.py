@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from typing import List
 
@@ -6,22 +6,24 @@ from app.core.database import get_db
 from app.core.security import get_password_hash
 from app.models import models
 from app.schemas import schemas
-from app.routers.auth import get_current_user, check_role
+from app.routers.auth import check_role
 
 router = APIRouter(prefix="/users", tags=["users"])
 
 # Admin check dependency
 admin_only = check_role(["admin"])
 
+@router.get("", response_model=List[schemas.UserResponse], include_in_schema=False)
 @router.get("/", response_model=List[schemas.UserResponse])
 def read_users(
-    skip: int = 0, 
-    limit: int = 100, 
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=200),
     db: Session = Depends(get_db), 
     current_user: models.User = Depends(admin_only)
 ):
     return db.query(models.User).offset(skip).limit(limit).all()
 
+@router.post("", response_model=schemas.UserResponse, include_in_schema=False)
 @router.post("/", response_model=schemas.UserResponse)
 def create_user(
     user_in: schemas.UserCreate, 
@@ -37,6 +39,8 @@ def create_user(
     if db_email:
         raise HTTPException(status_code=400, detail="Email already registered")
         
+    if len(user_in.password.encode("utf-8")) > 72:
+        raise HTTPException(status_code=422, detail="Use a password with at most 72 UTF-8 bytes.")
     hashed_pw = get_password_hash(user_in.password)
     user = models.User(
         username=user_in.username,
@@ -65,7 +69,11 @@ def update_user(
     if user_in.email is not None:
         user.email = user_in.email
     if user_in.password is not None:
+        if len(user_in.password.encode("utf-8")) > 72:
+            raise HTTPException(status_code=422, detail="Use a password with at most 72 UTF-8 bytes.")
         user.hashed_password = get_password_hash(user_in.password)
+        db.query(models.BrowserSession).filter(models.BrowserSession.user_id == user.id).delete()
+        db.query(models.PasswordReset).filter(models.PasswordReset.user_id == user.id).delete()
     if user_in.role is not None:
         user.role = user_in.role
         

@@ -12,6 +12,7 @@ router = APIRouter(prefix="/expenses", tags=["expenses"])
 
 write_access = check_role(["admin", "manager"])
 
+@router.get("", response_model=List[schemas.ExpenseResponse], include_in_schema=False)
 @router.get("/", response_model=List[schemas.ExpenseResponse])
 def read_expenses(
     db: Session = Depends(get_db),
@@ -19,6 +20,7 @@ def read_expenses(
 ):
     return db.query(models.Expense).order_by(models.Expense.expense_date.desc()).all()
 
+@router.post("", response_model=schemas.ExpenseResponse, include_in_schema=False)
 @router.post("/", response_model=schemas.ExpenseResponse)
 def create_expense(
     expense_in: schemas.ExpenseCreate,

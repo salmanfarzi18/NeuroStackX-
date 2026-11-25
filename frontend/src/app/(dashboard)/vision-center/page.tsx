@@ -209,11 +209,6 @@ export default function VisionCenterPage() {
             drawOverlay(res.detections);
         }
 
-        if (res.image_path) {
-          const apiBaseUrl = typeof window !== 'undefined' ? `http://${window.location.hostname}:8000/api` : 'http://127.0.0.1:8000/api';
-          setLatestCaptureUrl(`${apiBaseUrl}/vision/captures/${res.image_path}`);
-        }
-        
         setCaptureSuccess(true);
         if (!isLiveMode) {
           setShowToast(true);

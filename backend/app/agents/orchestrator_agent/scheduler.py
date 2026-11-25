@@ -166,9 +166,9 @@ def run_scheduled_executive_summary():
             llm = LLMService(db)
             prompt = "Write a highly strategic 'Warehouse Insight of the Day' (1-2 sentences) reflecting the latest autonomous audit states."
             res = llm.generate_response(prompt, "You are a warehouse executive strategy AI.")
-            insight_text = res.get("text", "Optimized replenishment cycles are projected to reduce total inventory carrying costs by 4% next week.")
-            db.add(InsightOfTheDay(insight_text=insight_text))
-            db.commit()
+            if res.get("sources"):
+                db.add(InsightOfTheDay(insight_text=res["text"]))
+                db.commit()
         except Exception as ex:
             logger.error(f"[Scheduler] LLM Insight failed: {ex}")
             

@@ -12,6 +12,7 @@ router = APIRouter(prefix="/suppliers", tags=["suppliers"])
 # Read access for everyone, write access for admin/manager
 write_access = check_role(["admin", "manager"])
 
+@router.get("", response_model=List[schemas.SupplierResponse], include_in_schema=False)
 @router.get("/", response_model=List[schemas.SupplierResponse])
 def read_suppliers(
     skip: int = 0, 
@@ -21,6 +22,7 @@ def read_suppliers(
 ):
     return db.query(models.Supplier).offset(skip).limit(limit).all()
 
+@router.post("", response_model=schemas.SupplierResponse, include_in_schema=False)
 @router.post("/", response_model=schemas.SupplierResponse)
 def create_supplier(
     supplier_in: schemas.SupplierCreate,

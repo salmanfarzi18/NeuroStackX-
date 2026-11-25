@@ -1,25 +1,19 @@
 import { useAuthStore } from '../store/auth';
-
-const API_BASE_URL = typeof window !== 'undefined' 
-  ? (window.location.hostname === 'localhost' ? 'http://127.0.0.1:8000/api' : `http://${window.location.hostname}:8000/api`)
-  : 'http://127.0.0.1:8000/api';
+import { apiBaseUrl } from './api-origin';
 
 async function fetchAPI(endpoint: string, options: RequestInit = {}) {
-  const token = useAuthStore.getState().token;
-  
   const headers = new Headers(options.headers || {});
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
   if (!(options.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    response = await fetch(`${apiBaseUrl()}${endpoint}`, {
       ...options,
       headers,
+      credentials: 'same-origin',
+      cache: 'no-store',
     });
   } catch (error) {
     console.warn(`[API] Network error on ${endpoint}. Backend may be offline or starting up.`);
@@ -28,7 +22,7 @@ async function fetchAPI(endpoint: string, options: RequestInit = {}) {
 
   if (response.status === 401) {
     // Session expired
-    useAuthStore.getState().logout();
+    useAuthStore.getState().setUser(null);
     if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
       window.location.href = '/login';
     }
@@ -38,7 +32,7 @@ async function fetchAPI(endpoint: string, options: RequestInit = {}) {
     let errorMsg = 'An error occurred';
     try {
       const errData = await response.json();
-      errorMsg = errData.detail || errorMsg;
+      if (typeof errData.detail === 'string') errorMsg = errData.detail;
     } catch (e) {}
     throw new Error(errorMsg);
   }
@@ -60,18 +54,20 @@ async function fetchAPI(endpoint: string, options: RequestInit = {}) {
 export const api_base = {
   auth: {
     login: async (username: string, password: string) => {
-      const data = await fetchAPI('/auth/login', {
+      const user = await fetchAPI('/auth/session', {
         method: 'POST',
         body: JSON.stringify({ username, password }),
       });
-      useAuthStore.getState().setToken(data.access_token);
-      const user = await fetchAPI('/auth/me');
       useAuthStore.getState().setUser(user);
-      return { token: data.access_token, user };
+      return user;
     },
     me: async () => {
       return fetchAPI('/auth/me');
-    }
+    },
+    logout: async () => {
+      await fetchAPI('/auth/logout', { method: 'POST' });
+      useAuthStore.getState().setUser(null);
+    },
   },
   
   products: {
@@ -248,7 +244,8 @@ export const api_base = {
     },
   },
   assistant: {
-    chat: (message: string) => fetchAPI('/ai/chat', { method: 'POST', body: JSON.stringify({ message }) }),
+    chat: (message: string, history: { role: 'user' | 'assistant'; content: string }[] = []) =>
+      fetchAPI('/ai/chat', { method: 'POST', body: JSON.stringify({ message, history }) }),
     explainDecision: (id: number) => fetchAPI(`/ai/explain-decision/${id}`),
     explainProcurement: (id: number) => fetchAPI(`/ai/explain-procurement/${id}`),
     explainAgent: (agent: string) => fetchAPI(`/ai/explain-agent/${agent}`),

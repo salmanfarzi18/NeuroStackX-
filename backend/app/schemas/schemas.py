@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field
-from typing import Optional, List, Any
+from typing import Optional, List, Any, Annotated, Literal
 from datetime import datetime
 from decimal import Decimal
 
@@ -19,13 +19,14 @@ class UserBase(BaseModel):
     role: str = "staff"
 
 class UserCreate(UserBase):
-    password: str
+    role: Literal["admin", "manager", "staff"] = "staff"
+    password: str = Field(min_length=12, max_length=72)
 
 class UserUpdate(BaseModel):
     username: Optional[str] = None
     email: Optional[EmailStr] = None
-    password: Optional[str] = None
-    role: Optional[str] = None
+    password: Annotated[str, Field(min_length=12, max_length=72)] | None = None
+    role: Literal["admin", "manager", "staff"] | None = None
 
 class UserResponse(UserBase):
     id: int
@@ -95,11 +96,11 @@ class InventoryBase(BaseModel):
     reorder_point: int
 
 class InventoryUpdate(BaseModel):
-    quantity_on_hand: Optional[int] = None
-    reorder_point: Optional[int] = None
+    quantity_on_hand: Annotated[int, Field(ge=0, le=2_000_000_000)] | None = None
+    reorder_point: Annotated[int, Field(ge=0, le=2_000_000_000)] | None = None
 
 class InventoryAdjustment(BaseModel):
-    quantity_change: int # Positive to add, negative to subtract
+    quantity_change: int = Field(ge=-1_000_000, le=1_000_000)
 
 class InventoryResponse(InventoryBase):
     id: int

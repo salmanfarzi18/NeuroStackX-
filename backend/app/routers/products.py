@@ -12,6 +12,7 @@ router = APIRouter(prefix="/products", tags=["products"])
 
 write_access = check_role(["admin", "manager"])
 
+@router.get("", response_model=List[schemas.ProductResponse], include_in_schema=False)
 @router.get("/", response_model=List[schemas.ProductResponse])
 def read_products(
     skip: int = 0, 
@@ -32,6 +33,7 @@ def read_product(
         raise HTTPException(status_code=404, detail="Product not found")
     return product
 
+@router.post("", response_model=schemas.ProductResponse, include_in_schema=False)
 @router.post("/", response_model=schemas.ProductResponse)
 def create_product(
     product_in: schemas.ProductCreate,

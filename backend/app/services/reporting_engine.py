@@ -1,6 +1,7 @@
 import os
 import pandas as pd
 from datetime import datetime, timezone
+from uuid import uuid4
 from sqlalchemy.orm import Session
 from app.models.models import GeneratedReport, Product, ExecutiveDecision, InventoryRecommendation
 from reportlab.lib.pagesizes import letter
@@ -30,9 +31,6 @@ class ReportingEngine:
         pending_reorders = sum(1 for d in decisions if d.decision_type == "procure" and d.status == "Pending")
         approved_reorders = sum(1 for d in decisions if d.decision_type == "procure" and d.status == "Approved")
         
-        # Calculate avg forecast accuracy (simulated or historical)
-        # Let's say 89.2%
-        
         return {
             "summary_date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
             "total_products": len(products),
@@ -40,7 +38,7 @@ class ReportingEngine:
             "stockout_risk_items": stockout_risk_count,
             "pending_reorders": pending_reorders,
             "approved_reorders": approved_reorders,
-            "forecast_accuracy": 89.2,
+            "forecast_accuracy": None,
             "overall_status": "Healthy" if stockout_risk_count < 3 else "Attention Required"
         }
 
@@ -50,7 +48,7 @@ class ReportingEngine:
         stores the file in the reports directory, and records metadata in the database.
         """
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-        report_name = f"{report_type}_Report_{timestamp}"
+        report_name = f"{report_type}_Report_{timestamp}_{uuid4().hex[:12]}"
         
         # Gather data from database
         products = self.db.query(Product).all()
@@ -70,7 +68,13 @@ class ReportingEngine:
                 "Recommended Quantity": inv_rec.recommended_order_quantity if inv_rec else 0
             })
             
-        df = pd.DataFrame(data)
+        fields = ["SKU", "Product Name", "Category", "Unit Price ($)", "Current Stock", "Safety Stock Buffer", "Recommended Quantity"]
+        df = pd.DataFrame(data, columns=fields)
+        if file_format.upper() in {"CSV", "EXCEL"}:
+            for field in fields[:3]:
+                df[field] = df[field].map(
+                    lambda value: "'" + value if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")) else value
+                )
         file_ext = file_format.lower()
         if file_ext == "excel":
             file_ext = "xlsx"
@@ -136,7 +140,7 @@ class ReportingEngine:
         total_items = len(df)
         total_stock = int(df["Current Stock"].sum())
         
-        summary_text = f"This report covers {total_items} registered warehouse items, representing a total on-hand stock volume of {total_stock} units. Operational risk mitigation pipelines are active."
+        summary_text = f"This report covers {total_items} registered warehouse items with {total_stock} on-hand units."
         story.append(Paragraph(summary_text, styles['Normal']))
         story.append(Spacer(1, 15))
         

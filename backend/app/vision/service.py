@@ -73,25 +73,34 @@ class VisionAgentService:
 
     def capture_scan(self, db: Session, req):
         import base64
+        from binascii import Error as EncodingError
+        from io import BytesIO
         import numpy as np
         import cv2
-
-        print("Image Received", flush=True)
+        from PIL import Image
 
         image_data = req.image_data
-        if image_data.startswith('data:image'):
-            image_data = image_data.split(',')[1]
-
-        image_bytes = base64.b64decode(image_data)
+        if image_data.startswith("data:"):
+            prefix, _, image_data = image_data.partition(",")
+            if prefix not in {"data:image/jpeg;base64", "data:image/png;base64"}:
+                return {"error": "Choose a JPEG or PNG image.", "status_code": 422}
+        try:
+            image_bytes = base64.b64decode(image_data, validate=True)
+            with Image.open(BytesIO(image_bytes)) as image:
+                if image.format not in {"JPEG", "PNG"} or image.width * image.height > 8_500_000:
+                    return {"error": "Choose a JPEG or PNG image under 8.5 megapixels.", "status_code": 422}
+                image.verify()
+        except (EncodingError, ValueError, OSError, Image.DecompressionBombError):
+            return {"error": "The image could not be read.", "status_code": 422}
+        if not yolo_service.load_model():
+            return {"error": "The trained vision model is unavailable.", "status_code": 503}
         nparr = np.frombuffer(image_bytes, np.uint8)
         frame = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
 
         if frame is None:
-            return {"error": "Failed to decode image from Base64 string."}
+            return {"error": "The image could not be read.", "status_code": 422}
 
-        print("Prediction Started", flush=True)
         detections = yolo_service.detect(frame)
-        print("Prediction Completed", flush=True)
 
         results, image_path, total_objects, unknown_objects = database_service.process_detection(db, detections, frame)
 

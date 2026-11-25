@@ -1,6 +1,6 @@
 # NeuroStackX — Autonomous Multi-Agent AI-Powered Warehouse & Digital Twin Platform
 
-[![Next.js](https://img.shields.io/badge/Next.js-16.2.9-black?logo=next.js)](https://nextjs.org/)
+[![Next.js](https://img.shields.io/badge/Next.js-16.4.6-black?logo=next.js)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.2.4-blue?logo=react)](https://react.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-v4-38B2AC?logo=tailwind-css)](https://tailwindcss.com/)
 [![Three.js](https://img.shields.io/badge/Three.js-Native_3D-black?logo=three.js)](https://threejs.org/)
@@ -11,6 +11,10 @@
 NeuroStackX is an enterprise-grade autonomous warehouse management and decision intelligence system. It combines a 15-agent autonomous executive brain, an interactive 3D digital twin built with native Three.js, real-time IoT & RFID telemetry monitoring, YOLOv8 computer vision object detection, and a high-contrast Light/Dark SaaS interface.
 
 ---
+
+## Current development branch
+
+Start with [Project state](PROJECT_STATE.md) for the verified milestone and outstanding work, then use the [Deployment guide](docs/DEPLOYMENT_GUIDE.md) for the current environment and schema setup. The site root is the public NeuroStack website and operations remain in the authenticated workspace.
 
 ## Key Capabilities
 
@@ -77,7 +81,7 @@ NeuroStackX is an enterprise-grade autonomous warehouse management and decision 
 
 ### Prerequisites
 - **Python**: 3.10, 3.11, or 3.12
-- **Node.js**: 18.x, 20.x, or 22.x
+- **Node.js**: 22.x is the tested version for this branch
 - **Package Manager**: `npm`, `pnpm`, or `yarn`
 
 ---
@@ -127,7 +131,7 @@ npm run dev
 
 For production builds:
 ```bash
-npm run build
+npm run build -- --webpack
 npm run start
 ```
 

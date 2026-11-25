@@ -1,13 +1,15 @@
-from fastapi import FastAPI, Depends, status
+from fastapi import APIRouter, FastAPI, Depends, status
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from app.core.config import settings
-from app.core.database import engine, Base, is_sqlite
+from app.core.database import engine, Base
 from app.models import models
 from app.routers import (
     auth, users, products, suppliers, inventory, sales, expenses, dashboard, forecast,
     inventory_agent, cost_agent, risk_agent, slow_moving_agent,
     orchestrator, executive_agent, procurement_agent, ai_assistant, registration,
-    demo
+    demo, public
 )
 from app.agents.expiry_agent import router as expiry_agent_router
 from app.agents.promotion_agent import router as promotion_agent_router
@@ -43,18 +45,8 @@ from app.agents.executive_agent.service import ExecutiveAgentService
 from app.agents.fast_moving_agent.service import FastMovingAgentService
 from app.agents.procurement_agent.service import ProcurementAgentService
 
-# Attempt table creation on import/startup
-try:
-    if is_sqlite:
-        from sqlalchemy import event
-        @event.listens_for(engine, "connect")
-        def set_sqlite_pragma(dbapi_connection, connection_record):
-            cursor = dbapi_connection.cursor()
-            cursor.execute("PRAGMA foreign_keys=ON")
-            cursor.close()
+if not settings.is_production:
     Base.metadata.create_all(bind=engine)
-except Exception as e:
-    print(f"Warning: Tables creation failed on startup. DB server might be offline or schema already exists. Error: {e}")
 
 
 from fastapi import Request
@@ -69,90 +61,90 @@ app = FastAPI(
     title=settings.PROJECT_NAME,
     description="NeuroStackX: Next-Gen Multi-Agent Warehouse Intelligence",
     version="1.0.0",
-    openapi_url=f"{settings.API_V1_STR}/openapi.json",
-    docs_url="/docs",
-    redoc_url="/redoc"
+    openapi_url=None if settings.is_production else f"{settings.API_V1_STR}/openapi.json",
+    docs_url=None if settings.is_production else "/docs",
+    redoc_url=None if settings.is_production else "/redoc",
 )
-import os
-from fastapi.staticfiles import StaticFiles
-
-captures_dir = os.path.join(os.path.dirname(__file__), "vision", "captures")
-os.makedirs(captures_dir, exist_ok=True)
-app.mount("/api/vision/captures", StaticFiles(directory=captures_dir), name="vision_captures")
 
 # Set CORS origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], # Allow all origins
-    allow_credentials=False, # Must be false when origin is *
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 # Include Routers
 app.include_router(auth.router, prefix=settings.API_V1_STR)
-app.include_router(users.router, prefix=settings.API_V1_STR)
-app.include_router(products.router, prefix=settings.API_V1_STR)
-app.include_router(suppliers.router, prefix=settings.API_V1_STR)
-app.include_router(inventory.router, prefix=settings.API_V1_STR)
-app.include_router(sales.router, prefix=settings.API_V1_STR)
-app.include_router(expenses.router, prefix=settings.API_V1_STR)
-app.include_router(dashboard.router, prefix=settings.API_V1_STR)
-app.include_router(forecast.router, prefix=settings.API_V1_STR)
-app.include_router(registration.router, prefix=settings.API_V1_STR)
-app.include_router(iot_router, prefix=settings.API_V1_STR)
-app.include_router(demo.router, prefix=settings.API_V1_STR)
+app.include_router(public.router, prefix=settings.API_V1_STR)
+workspace = APIRouter(dependencies=[Depends(auth.authorize_workspace)])
+workspace.include_router(users.router, prefix=settings.API_V1_STR)
+workspace.include_router(products.router, prefix=settings.API_V1_STR)
+workspace.include_router(suppliers.router, prefix=settings.API_V1_STR)
+workspace.include_router(inventory.router, prefix=settings.API_V1_STR)
+workspace.include_router(sales.router, prefix=settings.API_V1_STR)
+workspace.include_router(expenses.router, prefix=settings.API_V1_STR)
+workspace.include_router(dashboard.router, prefix=settings.API_V1_STR)
+workspace.include_router(forecast.router, prefix=settings.API_V1_STR)
+workspace.include_router(registration.router, prefix=settings.API_V1_STR)
+workspace.include_router(iot_router, prefix=settings.API_V1_STR)
+if settings.ENABLE_DEMO_TOOLS:
+    workspace.include_router(demo.router, prefix=settings.API_V1_STR, dependencies=[Depends(auth.check_role(["admin"]))])
 
 # Month 4 Agent Routers
-app.include_router(inventory_agent.router)
-app.include_router(cost_agent.router)
-app.include_router(orchestrator.router)
-app.include_router(risk_agent.router)
-app.include_router(slow_moving_agent.router)
-app.include_router(expiry_agent_router.router)
-app.include_router(fast_moving_agent_router.router)
-app.include_router(vision_router.router)
-app.include_router(executive_agent.router, prefix="/api/agents/executive", tags=["Executive Agent"])
-app.include_router(procurement_agent.router, prefix="/api/agents/procurement", tags=["Procurement Agent"])
-app.include_router(ai_assistant.router, prefix=settings.API_V1_STR)
-app.include_router(promotion_agent_router.router)
-app.include_router(orchestrator_agent_router.router)
-app.include_router(digital_twin_agent_router.router)
-app.include_router(predictive_intelligence_router)
-app.include_router(shared_memory_router)
-app.include_router(enterprise_router)
-app.include_router(network_router)
-app.include_router(business_intelligence_router)
+workspace.include_router(inventory_agent.router)
+workspace.include_router(cost_agent.router)
+workspace.include_router(orchestrator.router)
+workspace.include_router(risk_agent.router)
+workspace.include_router(slow_moving_agent.router)
+workspace.include_router(expiry_agent_router.router)
+workspace.include_router(fast_moving_agent_router.router)
+workspace.include_router(vision_router.router)
+workspace.include_router(executive_agent.router, prefix="/api/agents/executive", tags=["Executive Agent"])
+workspace.include_router(procurement_agent.router, prefix="/api/agents/procurement", tags=["Procurement Agent"])
+workspace.include_router(ai_assistant.router, prefix=settings.API_V1_STR)
+workspace.include_router(promotion_agent_router.router)
+workspace.include_router(orchestrator_agent_router.router)
+workspace.include_router(digital_twin_agent_router.router)
+workspace.include_router(predictive_intelligence_router)
+workspace.include_router(shared_memory_router)
+workspace.include_router(enterprise_router)
+workspace.include_router(network_router)
+workspace.include_router(business_intelligence_router)
 
 # NeuroStackX v2.0 – Executive Brain (Sprint 1)
-app.include_router(executive_brain_router)
+workspace.include_router(executive_brain_router)
 
 # NeuroStackX v2.0 - Executive Brain (Sprint 2 - Planning)
-app.include_router(executive_brain_planning_router)
+workspace.include_router(executive_brain_planning_router)
 
 # NeuroStackX v2.0 - Executive Brain (Sprint 3 - Execution)
-app.include_router(executive_brain_execution_router)
+workspace.include_router(executive_brain_execution_router)
 
 # NeuroStackX v2.0 - Executive Brain (Sprint 4 - Reflection)
-app.include_router(executive_brain_reflection_router)
+workspace.include_router(executive_brain_reflection_router)
 
 # NeuroStackX v2.0 - Executive Brain (Sprint 5 - Learning)
-app.include_router(executive_brain_learning_router, prefix=settings.API_V1_STR)
+workspace.include_router(executive_brain_learning_router, prefix=settings.API_V1_STR)
 
 # NeuroStackX v2.0 - Executive Brain (Sprint 6 - MACF)
-app.include_router(executive_brain_collaboration_router)
+workspace.include_router(executive_brain_collaboration_router)
 
 # NeuroStackX v2.0 - Executive Brain (Sprint 7 - Governance)
-app.include_router(executive_brain_governance_router)
+workspace.include_router(executive_brain_governance_router)
 
 # NeuroStackX v2.0 - Executive Brain (Sprint 8 - CAEO)
-app.include_router(executive_brain_autonomous_router)
+workspace.include_router(executive_brain_autonomous_router)
 
 # NeuroStackX v2.0 - Executive Brain Certification
-app.include_router(executive_brain_certification_router)
+workspace.include_router(executive_brain_certification_router)
 
 # NeuroStackX Test Lab (NTL)
-app.include_router(test_lab_router, prefix=settings.API_V1_STR)
+if settings.ENABLE_DEMO_TOOLS:
+    workspace.include_router(test_lab_router, prefix=settings.API_V1_STR, dependencies=[Depends(auth.check_role(["admin"]))])
+
+app.include_router(workspace)
 
 async def daily_forecast_scheduler():
     # Wait 10 seconds to allow uvicorn server to bind ports completely
@@ -275,6 +267,9 @@ def run_periodic_digital_twin_agent():
 
 @app.on_event("startup")
 async def startup_event():
+    if not settings.ENABLE_BACKGROUND_JOBS:
+        return
+
     asyncio.create_task(daily_forecast_scheduler())
     
     # Run once at startup to seed database and initialize Digital Twin state
@@ -294,16 +289,16 @@ async def startup_event():
         print(f"[Predictive Intelligence Startup] Seeding failed: {e}")
 
     # Bootstrap IoT devices and start simulation engine
-    try:
-        from app.iot.device_manager import bootstrap_devices
-        from app.iot.simulation_engine import SimulationEngine
-        db = SessionLocal()
-        bootstrap_devices(db)
-        db.close()
-        SimulationEngine.start()
-        print("[IoT Startup] Devices bootstrapped and Simulation Engine started.")
-    except Exception as e:
-        print(f"[IoT Startup] Device bootstrap/simulation start failed: {e}")
+    if settings.ENABLE_DEMO_TOOLS:
+        try:
+            from app.iot.device_manager import bootstrap_devices
+            from app.iot.simulation_engine import SimulationEngine
+            with SessionLocal() as db:
+                bootstrap_devices(db)
+            SimulationEngine.start()
+            print("[IoT Startup] Development simulator started.")
+        except Exception as e:
+            print(f"[IoT Startup] Development simulator could not start: {e}")
 
     # Initialize APScheduler
     scheduler = AsyncIOScheduler()
@@ -329,10 +324,16 @@ async def startup_event():
 
 @app.get("/")
 def root():
-    # Trigger uvicorn worker reload with file change
-    return {
-        "status": "online",
-        "service": settings.PROJECT_NAME,
-        "phase": "Phase 18 - Enterprise Business Intelligence Platform",
-        "agentic_ready": True
-    }
+    return {"status": "online", "service": settings.PROJECT_NAME}
+
+
+@app.get(f"{settings.API_V1_STR}/health")
+def readiness():
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1 FROM public_inquiries WHERE 1 = 0"))
+            connection.execute(text("SELECT 1 FROM browser_sessions WHERE 1 = 0"))
+            connection.execute(text("SELECT 1 FROM password_resets WHERE 1 = 0"))
+    except SQLAlchemyError:
+        return JSONResponse(status_code=503, content={"status": "unavailable"})
+    return {"status": "ready"}

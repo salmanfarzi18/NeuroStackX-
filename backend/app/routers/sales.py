@@ -13,6 +13,7 @@ router = APIRouter(prefix="/sales", tags=["sales"])
 # Sales posting access (admin, manager, staff)
 write_access = check_role(["admin", "manager", "staff"])
 
+@router.get("", response_model=List[schemas.SaleResponse], include_in_schema=False)
 @router.get("/", response_model=List[schemas.SaleResponse])
 def read_sales(
     db: Session = Depends(get_db),
@@ -20,6 +21,7 @@ def read_sales(
 ):
     return db.query(models.Sale).order_by(models.Sale.sale_date.desc()).all()
 
+@router.post("", response_model=schemas.SaleResponse, include_in_schema=False)
 @router.post("/", response_model=schemas.SaleResponse)
 def create_sale(
     sale_in: schemas.SaleCreate,

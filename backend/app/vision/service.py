@@ -34,9 +34,7 @@ class VisionAgentService:
     def single_frame_scan(self, db: Session):
         frame = webcam_service.capture_frame()
         if frame is None:
-            # Fallback for testing when camera might be not available: create dummy frame
-            import numpy as np
-            frame = np.zeros((480, 640, 3), dtype=np.uint8)
+            return {"error": "A server camera is unavailable. Use the camera on your device or upload a photo.", "status_code": 503}
 
         detections = yolo_service.detect(frame)
         results, image_path, total_objects, unknown_objects = database_service.process_detection(db, detections, frame)

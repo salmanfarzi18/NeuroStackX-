@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { InquiryForm } from '../../../components/marketing/inquiry-form';
-import { DemoCTA, SiteFrame } from '../../../components/marketing/site-chrome';
+import { DemoCTA, PageHero, SiteFrame } from '../../../components/marketing/site-chrome';
 import { isPublicPage, publicPages } from '../../../lib/public-content';
 
 type Props = { params: Promise<{ topic: string }> };
@@ -29,12 +29,10 @@ export default async function TopicPage({ params }: Props) {
   const purpose = topic === 'contact' ? 'contact' : topic === 'request-demo' ? 'demo' : null;
   return (
     <SiteFrame>
-      <section className="ns-detail-hero">
-        <div className="ns-container">
-          <p className="ns-kicker"><span /> {page.label}</p>
-          <h1>{page.title}</h1><p>{page.intro}</p>
-        </div>
-      </section>
+      <PageHero>
+        <p className="ns-kicker"><span /> {page.label}</p>
+        <h1>{page.title}</h1><p>{page.intro}</p>
+      </PageHero>
       <section className="ns-section">
         <div className="ns-container">
           {purpose ? <InquiryForm purpose={purpose} /> : (

@@ -111,7 +111,7 @@ export default function AnalyticsPanel() {
   }
 
   const fmt = (val: number) => {
-    return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(val);
   };
 
   // Additional visuals datasets

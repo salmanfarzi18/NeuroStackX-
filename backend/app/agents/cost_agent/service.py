@@ -69,9 +69,9 @@ class CostAgentService:
         elif analysis["estimated_savings"] > 0:
             priority = "Medium"
 
-        savings_text = f"${analysis['estimated_savings']:.2f}" if analysis["estimated_savings"] > 0 else "No savings"
+        savings_text = f"INR {analysis['estimated_savings']:.2f}" if analysis["estimated_savings"] > 0 else "No savings"
         description = (
-            f"Procurement cost: ${analysis['procurement_cost']:.2f} for {order_quantity} units. "
+            f"Procurement cost: INR {analysis['procurement_cost']:.2f} for {order_quantity} units. "
             f"Selected supplier: {analysis['selected_supplier']}. "
             f"Savings: {savings_text}. Budget: {analysis['budget_status']}."
         )

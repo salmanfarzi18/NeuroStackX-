@@ -8,6 +8,8 @@ import { useAuthStore, type WorkspaceUser } from '../../store/auth';
 import { api } from '../../lib/api';
 import { ToastProvider } from '../../components/ui/toast';
 import { ThemeSwitcher } from '../../components/ui/theme-switcher';
+import { NeuralCore } from '../../components/ui/neural-core';
+import { WorkspaceChatSession } from '../../components/assistant/chat-session';
 import {
   LayoutDashboard,
   BarChart3,
@@ -40,8 +42,7 @@ import {
   PanelLeftOpen,
   Building,
   Map,
-  Search,
-  CheckCircle2
+  Search
 } from 'lucide-react';
 
 export default function WorkspaceShell({
@@ -107,6 +108,7 @@ export default function WorkspaceShell({
   // 4. SYSTEM
   const systemNavItems = [
     { name: 'Command Center', href: '/command-center', icon: Cpu, roles: ['admin', 'manager', 'staff'] },
+    { name: 'Operations Console', href: '/operations-console', icon: BarChart3, roles: ['admin', 'manager', 'staff'] },
     { name: 'Warehouse Twin', href: '/warehouse-twin', icon: Warehouse, roles: ['admin', 'manager', 'staff'] },
     { name: 'IoT Command Center', href: '/iot-command-center', icon: Cpu, roles: ['admin', 'manager', 'staff'] },
     { name: 'Autonomous Orchestrator', href: '/orchestrator-center', icon: Cpu, roles: ['admin', 'manager', 'staff'] },
@@ -137,7 +139,7 @@ export default function WorkspaceShell({
 
   return (
     <ToastProvider>
-      <div className="flex h-screen w-screen bg-[var(--bg-app)] text-[var(--text-primary)] font-sans overflow-hidden">
+      <div className="ns-workspace flex h-dvh w-full bg-[var(--bg-app)] text-[var(--text-primary)] font-sans overflow-hidden">
 
       {/* 1. SIDEBAR - DESKTOP */}
       <aside className={`hidden lg:flex flex-col border-r border-[var(--border-app)] bg-[var(--bg-sidebar)] backdrop-blur-xl shrink-0 transition-all duration-300 ease-in-out ${sidebarCollapsed ? 'w-[72px] items-center' : 'w-64'}`}>
@@ -340,7 +342,7 @@ export default function WorkspaceShell({
       {/* 2. SIDEBAR - MOBILE DRAWER */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden bg-slate-900/40 backdrop-blur-xs">
-          <aside className="w-72 bg-[var(--bg-card)] border-r border-[var(--border-app)] p-5 flex flex-col justify-between shadow-2xl animate-fade-in text-[var(--text-primary)]">
+          <aside className="ns-enter w-72 max-w-full bg-[var(--bg-sidebar)] border-r border-[var(--border-app)] p-5 flex flex-col justify-between shadow-2xl text-[var(--text-primary)]">
             <div className="overflow-y-auto">
               <div className="flex items-center justify-between pb-4 mb-4 border-b border-[var(--border-app)]">
                 <div className="flex items-center gap-2.5">
@@ -466,7 +468,8 @@ export default function WorkspaceShell({
       {/* 3. MAIN WORKSPACE CONTAINER */}
       <div className="flex-1 flex flex-col min-w-0 transition-all duration-300 overflow-hidden">
         {/* Modern Enterprise Top Header */}
-        <header className="h-16 flex items-center justify-between px-6 border-b border-[var(--border-app)] bg-[var(--bg-header)] backdrop-blur-md transition-all shrink-0">
+        <header className="ns-workspace-header h-16 flex items-center justify-between px-4 sm:px-6 border-b border-[var(--border-app)] shrink-0">
+          <div className="ns-workspace-core sm:hidden xl:block"><NeuralCore /></div>
           <div className="flex items-center gap-4 flex-1 max-w-xl">
             {/* Mobile Menu Toggle */}
             <button
@@ -489,7 +492,9 @@ export default function WorkspaceShell({
           <div className="flex items-center gap-3">
             {/* Warehouse Local Node Indicator */}
             <div className="hidden sm:flex flex-col items-end text-right pr-2">
-              <span className="text-[11px] font-semibold text-[var(--text-primary)]">Warehouse workspace</span>
+              <span className="text-[11px] font-semibold text-[var(--text-primary)]">
+                {process.env.NEXT_PUBLIC_WAREHOUSE_DEMO === 'true' ? 'Chennai quick-commerce demo' : 'Warehouse workspace'}
+              </span>
               <span className="text-[10px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
                 Session verified
@@ -513,9 +518,13 @@ export default function WorkspaceShell({
         </header>
 
         {/* Content Page Body with Adaptive Theme Background */}
-        <main className="flex-1 overflow-y-auto p-6 md:p-8 max-w-7xl w-full mx-auto animate-fade-in bg-[var(--bg-app)] text-[var(--text-primary)]">
-          {logoutError && <p role="alert" className="mb-4 text-sm text-red-600">Couldn’t sign out. Please try again.</p>}
-          {children}
+        <main className="ns-workspace-main flex-1 overflow-y-auto">
+          <div className="max-w-7xl w-full mx-auto p-4 sm:p-6 md:p-8">
+            {logoutError && <p role="alert" className="mb-4 text-sm text-[var(--state-error)]">Couldn’t sign out. Please try again.</p>}
+            <WorkspaceChatSession key={user.id}>
+              <div className="ns-enter" key={pathname}>{children}</div>
+            </WorkspaceChatSession>
+          </div>
         </main>
       </div>
       </div>

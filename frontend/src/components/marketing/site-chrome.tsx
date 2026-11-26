@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, Menu } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { NeuralCore } from '../ui/neural-core';
 import './marketing.css';
 
 const navigation = [
@@ -76,6 +77,18 @@ export function SiteFrame({ children }: { children: ReactNode }) {
       <main id="main-content">{children}</main>
       <SiteFooter />
     </div>
+  );
+}
+
+export function PageHero({ children }: { children: ReactNode }) {
+  return (
+    <section className="ns-detail-hero">
+      <div className="ns-hero-grid" aria-hidden="true" />
+      <div className="ns-container ns-detail-inner">
+        <div className="ns-enter">{children}</div>
+        <div className="ns-detail-core"><NeuralCore /></div>
+      </div>
+    </section>
   );
 }
 

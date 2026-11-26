@@ -1,7 +1,13 @@
 import { useAuthStore } from '../store/auth';
 import { apiBaseUrl } from './api-origin';
 
-async function fetchAPI(endpoint: string, options: RequestInit = {}) {
+export class ApiError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message);
+  }
+}
+
+export async function fetchAPI(endpoint: string, options: RequestInit = {}) {
   const headers = new Headers(options.headers || {});
   if (!(options.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
@@ -17,7 +23,7 @@ async function fetchAPI(endpoint: string, options: RequestInit = {}) {
     });
   } catch (error) {
     console.warn(`[API] Network error on ${endpoint}. Backend may be offline or starting up.`);
-    throw new Error('Network error: Backend server is unreachable. Please ensure it is running and try again.');
+    throw new ApiError('The workspace service is unreachable. Try again in a moment.');
   }
 
   if (response.status === 401) {
@@ -29,12 +35,14 @@ async function fetchAPI(endpoint: string, options: RequestInit = {}) {
   }
 
   if (!response.ok) {
-    let errorMsg = 'An error occurred';
+    let errorMsg = response.status >= 500
+      ? 'The workspace service is temporarily unavailable. Try again in a moment.'
+      : 'The workspace could not complete this request.';
     try {
       const errData = await response.json();
       if (typeof errData.detail === 'string') errorMsg = errData.detail;
     } catch (e) {}
-    throw new Error(errorMsg);
+    throw new ApiError(errorMsg, response.status);
   }
 
   if (response.status === 244 || response.status === 204) {
@@ -244,16 +252,18 @@ export const api_base = {
     },
   },
   assistant: {
-    chat: (message: string, history: { role: 'user' | 'assistant'; content: string }[] = []) =>
-      fetchAPI('/ai/chat', { method: 'POST', body: JSON.stringify({ message, history }) }),
+    chat: (
+      message: string, history: { role: 'user' | 'assistant'; content: string }[] = [],
+      mode: 'warehouse' | 'general' = 'warehouse',
+    ) => fetchAPI('/ai/chat', { method: 'POST', body: JSON.stringify({ message, history, mode }) }),
     explainDecision: (id: number) => fetchAPI(`/ai/explain-decision/${id}`),
     explainProcurement: (id: number) => fetchAPI(`/ai/explain-procurement/${id}`),
     explainAgent: (agent: string) => fetchAPI(`/ai/explain-agent/${agent}`),
     executiveSummary: () => fetchAPI('/ai/executive-summary'),
     insights: () => fetchAPI('/ai/insights'),
-    generateReport: (reportType: string, fileFormat: string) => fetchAPI('/ai/generate-report', {
+    generateReport: (reportType: string, fileFormat: string, dates?: { start_date: string; end_date: string }) => fetchAPI('/ai/generate-report', {
       method: 'POST',
-      body: JSON.stringify({ report_type: reportType, file_format: fileFormat })
+      body: JSON.stringify({ report_type: reportType, file_format: fileFormat, ...dates })
     }),
     reports: () => fetchAPI('/ai/reports'),
     settings: () => fetchAPI('/ai/settings'),

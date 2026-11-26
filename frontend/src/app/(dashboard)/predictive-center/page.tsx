@@ -325,7 +325,7 @@ export default function PredictiveCenterPage() {
                     <p className="text-xs text-[var(--text-secondary)] mt-2">{item.description}</p>
                     <div className="mt-3 flex items-center justify-between text-[11px]">
                       <span className="text-[var(--text-muted)]">Target Entity: <strong className="text-[var(--text-primary)]">{item.target_entity}</strong></span>
-                      <span className="text-[var(--text-muted)]">Value Projection: <strong className="text-[var(--primary-purple)] font-mono">{typeof item.value === 'number' && item.event_type.includes('Financial') ? `$${item.value.toLocaleString()}` : item.value}</strong></span>
+                      <span className="text-[var(--text-muted)]">Value Projection: <strong className="text-[var(--primary-purple)] font-mono">{typeof item.value === 'number' && item.event_type.includes('Financial') ? `₹${item.value.toLocaleString()}` : item.value}</strong></span>
                     </div>
                   </div>
                 </div>
@@ -510,7 +510,7 @@ export default function PredictiveCenterPage() {
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right text-[var(--text-primary)] font-mono">{row.predicted_expired_qty}</td>
-                        <td className="py-3.5 px-4 text-right text-[var(--state-error)] font-mono font-bold">${row.predicted_expired_value.toLocaleString()}</td>
+                        <td className="py-3.5 px-4 text-right text-[var(--state-error)] font-mono font-bold">₹{row.predicted_expired_value.toLocaleString()}</td>
                         <td className="py-3.5 px-4 text-[var(--text-secondary)] font-mono">
                           {row.recommended_clearance_date ? new Date(row.recommended_clearance_date).toLocaleDateString() : 'N/A'}
                         </td>
@@ -541,7 +541,7 @@ export default function PredictiveCenterPage() {
                         <td className="py-3.5 px-4 font-semibold text-[var(--text-primary)]">{row.product_name}</td>
                         <td className="py-3.5 px-4 text-right text-[var(--state-success)] font-mono font-bold">{row.predicted_success_rate}%</td>
                         <td className="py-3.5 px-4 text-right text-[var(--text-secondary)] font-mono">+{row.predicted_sales_increase_pct}%</td>
-                        <td className="py-3.5 px-4 text-right text-[var(--text-primary)] font-mono font-semibold">${row.predicted_revenue_impact.toLocaleString()}</td>
+                        <td className="py-3.5 px-4 text-right text-[var(--text-primary)] font-mono font-semibold">₹{row.predicted_revenue_impact.toLocaleString()}</td>
                         <td className="py-3.5 px-4 text-right text-[var(--primary-purple)] font-mono font-bold">{row.predicted_roi}%</td>
                         <td className="py-3.5 px-4 text-right text-[var(--text-secondary)] font-mono">{row.predicted_inventory_reduction_qty} units</td>
                       </tr>
@@ -573,11 +573,11 @@ export default function PredictiveCenterPage() {
                             <Clock size={12} className="text-[var(--text-muted)]" />
                             {new Date(row.target_date).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
                           </td>
-                          <td className="py-3.5 px-4 text-right text-[var(--text-primary)] font-mono font-semibold">${row.predicted_revenue.toLocaleString()}</td>
-                          <td className="py-3.5 px-4 text-right text-[var(--state-error)] font-mono">${row.predicted_expenses.toLocaleString()}</td>
-                          <td className="py-3.5 px-4 text-right text-[var(--state-success)] font-mono font-bold">${row.predicted_gross_profit.toLocaleString()}</td>
+                          <td className="py-3.5 px-4 text-right text-[var(--text-primary)] font-mono font-semibold">₹{row.predicted_revenue.toLocaleString()}</td>
+                          <td className="py-3.5 px-4 text-right text-[var(--state-error)] font-mono">₹{row.predicted_expenses.toLocaleString()}</td>
+                          <td className="py-3.5 px-4 text-right text-[var(--state-success)] font-mono font-bold">₹{row.predicted_gross_profit.toLocaleString()}</td>
                           <td className="py-3.5 px-4 text-right text-[var(--primary-purple)] font-mono font-semibold">{margin.toFixed(1)}%</td>
-                          <td className="py-3.5 px-4 text-right text-[var(--state-info)] font-mono font-bold">${row.predicted_cash_flow.toLocaleString()}</td>
+                          <td className="py-3.5 px-4 text-right text-[var(--state-info)] font-mono font-bold">₹{row.predicted_cash_flow.toLocaleString()}</td>
                         </tr>
                       );
                     })}

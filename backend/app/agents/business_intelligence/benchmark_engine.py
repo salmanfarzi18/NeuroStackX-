@@ -109,8 +109,8 @@ class BenchmarkEngine:
             return []
 
         metrics = [
-            ("Revenue (30d)", self._warehouse_revenue(warehouse_a_id), self._warehouse_revenue(warehouse_b_id), "USD"),
-            ("Inventory Value", self._warehouse_inventory_value(warehouse_a_id), self._warehouse_inventory_value(warehouse_b_id), "USD"),
+            ("Revenue (30d)", self._warehouse_revenue(warehouse_a_id), self._warehouse_revenue(warehouse_b_id), "INR"),
+            ("Inventory Value", self._warehouse_inventory_value(warehouse_a_id), self._warehouse_inventory_value(warehouse_b_id), "INR"),
             ("Utilization %", self._warehouse_utilization(warehouse_a_id), self._warehouse_utilization(warehouse_b_id), "%"),
         ]
 
@@ -160,9 +160,9 @@ class BenchmarkEngine:
         )
 
         benchmarks = [
-            ("Revenue", current_rev, prev_rev, "USD"),
-            ("Expenses", current_exp, prev_exp, "USD"),
-            ("Net Profit", current_rev - current_exp, prev_rev - prev_exp, "USD"),
+            ("Revenue", current_rev, prev_rev, "INR"),
+            ("Expenses", current_exp, prev_exp, "INR"),
+            ("Net Profit", current_rev - current_exp, prev_rev - prev_exp, "INR"),
         ]
         results = []
         for name, cur, prev, unit in benchmarks:

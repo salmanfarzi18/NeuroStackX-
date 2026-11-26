@@ -27,7 +27,7 @@ class FinancialPredictionEngine:
                 days_span = max(1, (last_sale - first_sale).days)
                 daily_revenue = total_sales_val / days_span
             else:
-                daily_revenue = 1500.0  # fallback daily revenue ($1500)
+                daily_revenue = 1500.0  # fallback daily revenue (INR 1500)
                 days_span = 30
 
             # 2. Calculate expense metrics
@@ -40,7 +40,7 @@ class FinancialPredictionEngine:
                 exp_days_span = max(1, (last_expense - first_expense).days)
                 daily_expenses = total_expenses_val / exp_days_span
             else:
-                daily_expenses = 1000.0  # fallback daily expenses ($1000)
+                daily_expenses = 1000.0  # fallback daily expenses (INR 1000)
                 exp_days_span = 30
 
             # 3. Calculate current inventory value

@@ -21,7 +21,7 @@ class FinancialAnalyticsEngine:
     """Enterprise Financial Analytics Engine – Phase 18"""
 
     HOLDING_COST_RATE = 0.25      # 25% of inventory value per year
-    TRANSFER_COST_PER_UNIT = 2.5  # $2.50 per unit transferred
+    TRANSFER_COST_PER_UNIT = 2.5  # INR 2.50 per unit transferred
 
     def __init__(self, db: Session):
         self.db = db

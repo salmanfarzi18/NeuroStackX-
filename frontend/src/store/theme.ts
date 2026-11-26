@@ -9,7 +9,7 @@ interface ThemeState {
   resolvedTheme: 'light' | 'dark';
   mounted: boolean;
   setTheme: (theme: ThemeMode) => void;
-  initTheme: () => void;
+  initTheme: () => (() => void) | undefined;
 }
 
 const getSystemTheme = (): 'light' | 'dark' => {
@@ -19,37 +19,35 @@ const getSystemTheme = (): 'light' | 'dark' => {
 
 const applyThemeToDOM = (resolved: 'light' | 'dark') => {
   if (typeof document === 'undefined') return;
-  const root = document.documentElement;
-  if (resolved === 'dark') {
-    root.classList.add('dark');
-    root.style.colorScheme = 'dark';
-  } else {
-    root.classList.remove('dark');
-    root.style.colorScheme = 'light';
-  }
+  document.documentElement.classList.toggle('dark', resolved === 'dark');
 };
 
 export const useThemeStore = create<ThemeState>((set, get) => ({
-  theme: 'system',
-  resolvedTheme: 'light',
+  theme: 'dark',
+  resolvedTheme: 'dark',
   mounted: false,
 
   initTheme: () => {
     if (typeof window === 'undefined') return;
-    const stored = (localStorage.getItem('neurostack_theme') as ThemeMode) || 'system';
-    const system = getSystemTheme();
-    const resolved = stored === 'system' ? system : stored;
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    let theme: ThemeMode = 'dark';
+    try {
+      const stored = localStorage.getItem('neurostack_theme');
+      if (stored === 'light' || stored === 'system') theme = stored;
+    } catch {
+      // The workspace still uses its default when storage is blocked.
+    }
+    const resolved = theme === 'system' ? getSystemTheme() : theme;
 
     applyThemeToDOM(resolved);
 
     set({
-      theme: stored,
+      theme,
       resolvedTheme: resolved,
       mounted: true,
     });
 
     // Listen to OS preference changes
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
     const handleMediaChange = (e: MediaQueryListEvent) => {
       const currentTheme = get().theme;
       if (currentTheme === 'system') {
@@ -60,6 +58,7 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
     };
 
     mediaQuery.addEventListener('change', handleMediaChange);
+    return () => mediaQuery.removeEventListener('change', handleMediaChange);
   },
 
   setTheme: (theme: ThemeMode) => {

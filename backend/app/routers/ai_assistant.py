@@ -4,13 +4,16 @@ from sqlalchemy.orm import Session
 from typing import List, Literal
 from pydantic import BaseModel, Field
 from pathlib import Path
+from datetime import date, datetime, timezone
 
 from app.core.database import get_db
 from app.models import models
 from app.routers.auth import get_current_user, check_role
 from app.services.warehouse_assistant import answer_question
+from app.services.gemini_chat import answer_general
 from app.services.explanation_engine import ExplanationEngine
 from app.services.reporting_engine import ReportingEngine
+from app.services.llm_service import LLMService
 from app.models.models import PlatformSetting, GeneratedReport, InsightOfTheDay
 
 router = APIRouter(prefix="/ai", tags=["AI Assistant"])
@@ -27,12 +30,15 @@ class ChatTurn(BaseModel):
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
     history: list[ChatTurn] = Field(default_factory=list, max_length=8)
+    mode: Literal["warehouse", "general"] | None = None
 
 class ChatResponse(BaseModel):
     text: str
     confidence_score: float | None
     sources: List[str]
     provider: str
+    route: Literal["warehouse"] | None = None
+    actions: list[Literal["inventory", "recommendations", "expiry", "forecasts", "incidents"]] = Field(default_factory=list)
 
 class ExplanationResponse(BaseModel):
     text: str
@@ -41,8 +47,10 @@ class ExplanationResponse(BaseModel):
     provider: str
 
 class ReportRequest(BaseModel):
-    report_type: Literal["Inventory"]
+    report_type: Literal["Inventory", "Financial"]
     file_format: Literal["PDF", "EXCEL", "CSV"]
+    start_date: date | None = None
+    end_date: date | None = None
 
 class SettingUpdateRequest(BaseModel):
     setting_key: str
@@ -57,7 +65,10 @@ def ai_chat(
 ):
     if not req.message.strip():
         raise HTTPException(status_code=422, detail="Enter a question.")
-    return answer_question(db, req.message.strip(), [turn.model_dump() for turn in req.history])
+    history = [turn.model_dump() for turn in req.history]
+    if req.mode == "general":
+        return answer_general(req.message.strip(), history)
+    return answer_question(db, req.message.strip(), history, warehouse_only=req.mode == "warehouse")
 
 @router.get("/explain-decision/{id}", response_model=ExplanationResponse)
 def explain_decision(
@@ -116,9 +127,17 @@ def generate_report(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(write_access)
 ):
+    if req.report_type == "Financial" and (
+        req.start_date is None or req.end_date is None
+        or not req.start_date <= req.end_date <= datetime.now(timezone.utc).date()
+        or (req.end_date - req.start_date).days >= 366
+    ):
+        raise HTTPException(status_code=422, detail="Choose an ordered date range of up to 366 days ending today or earlier.")
     engine = ReportingEngine(db)
     try:
-        report = engine.generate_report_file(req.report_type, req.file_format, current_user.username)
+        report = engine.generate_report_file(
+            req.report_type, req.file_format, current_user.username, start_date=req.start_date, end_date=req.end_date,
+        )
         return {"id": report.id, "status": report.status}
     except (OSError, ValueError) as error:
         raise HTTPException(status_code=503, detail="The report could not be generated.") from error
@@ -163,7 +182,7 @@ def get_settings(
     current_user: models.User = Depends(get_current_user)
 ):
     settings = db.query(PlatformSetting).all()
-    defaults = {"autonomous_mode": "MANUAL", "ai_provider": "UNAVAILABLE", "report_generation_enabled": "TRUE"}
+    defaults = {"autonomous_mode": "MANUAL", "ai_provider": LLMService(db).provider.upper(), "report_generation_enabled": "TRUE"}
     return {**defaults, **{s.setting_key: s.setting_value for s in settings if s.setting_key in defaults}}
 
 @router.post("/settings")
@@ -174,7 +193,7 @@ def update_setting(
 ):
     supported = {
         "autonomous_mode": {"MANUAL", "SEMI_AUTONOMOUS"},
-        "ai_provider": {"OPENAI", "UNAVAILABLE"},
+        "ai_provider": {"LOCAL", "OPENAI", "UNAVAILABLE"},
         "report_generation_enabled": {"TRUE", "FALSE"},
     }
     if req.setting_value not in supported.get(req.setting_key, set()):

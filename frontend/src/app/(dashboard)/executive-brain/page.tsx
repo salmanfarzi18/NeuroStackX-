@@ -1,6 +1,9 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import Link from 'next/link';
+import { ApiError, fetchAPI } from '@/lib/api';
+import { useAuthStore } from '@/store/auth';
 import {
   Brain, Target, ListChecks, GitFork, Activity,
   RefreshCw, ChevronRight, ChevronDown, Zap, Clock,
@@ -10,7 +13,9 @@ import {
   Eye, Cpu, DollarSign, ShoppingCart, Radio, Lock, Play
 } from 'lucide-react';
 
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+const BRAIN_API = '/v1/executive-brain';
+const MIN_GOAL_LENGTH = 5;
+const MAX_GOAL_LENGTH = 2000;
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -45,7 +50,7 @@ interface PlanResponse {
   confidence: number;
   total_tasks: number;
   estimated_total_seconds: number;
-  validation: { passed: boolean; issues: any[]; warnings: any[]; };
+  validation: { passed: boolean; issues: { message: string }[]; warnings: { message: string }[] };
   tasks: Task[];
   graph: { nodes: any[]; edges: any[]; };
   timeline: any[];
@@ -82,9 +87,51 @@ const RISK_COLORS: Record<string, string> = {
 };
 
 const EXAMPLE_GOALS = [
-  'Reduce expiry', 'Increase profit', 'Transfer inventory',
-  'Optimize warehouse', 'Reduce procurement cost', 'Prepare board meeting',
+  { label: 'Reduce expiry', detail: 'Perishables', icon: Clock, goal: 'Reduce expiry losses across perishable products over the next 7 days' },
+  { label: 'Increase profit', detail: 'Sales and costs', icon: TrendingUp, goal: 'Increase profit by reviewing sales and operating costs' },
+  { label: 'Transfer inventory', detail: 'Warehouse network', icon: Package, goal: 'Plan inventory transfers to balance stock between warehouses' },
+  { label: 'Optimize warehouse', detail: 'Capacity and picking', icon: Layers, goal: 'Optimize warehouse rack capacity and picking routes' },
+  { label: 'Reduce procurement cost', detail: 'Suppliers and purchasing', icon: ShoppingCart, goal: 'Reduce procurement costs while maintaining stock availability' },
+  { label: 'Prepare board meeting', detail: 'Business reporting', icon: BarChart3, goal: 'Prepare a board meeting report on warehouse performance' },
 ];
+
+const PLANNING_TABS = [
+  { key: 'goals', icon: Target, label: 'Goals' },
+  { key: 'plan', icon: ListChecks, label: 'Execution Plan' },
+  { key: 'tasks', icon: CheckCircle, label: 'Task Queue' },
+  { key: 'graph', icon: GitFork, label: 'Dependency Graph' },
+  { key: 'execution', icon: Zap, label: 'Live Execution' },
+  { key: 'reflection', icon: Shield, label: 'Reflection' },
+] as const;
+
+const OPERATIONS_TABS = [
+  { key: 'learning', label: 'Learning Engine' },
+  { key: 'collaboration', label: 'Collaboration Network' },
+  { key: 'governance', label: 'Governance & Approvals' },
+  { key: 'autonomous', label: 'Autonomous Operations' },
+  { key: 'certification', label: 'Health & Certification' },
+  { key: 'status', label: 'Planner Status' },
+] as const;
+
+type PlannerTab = (typeof PLANNING_TABS | typeof OPERATIONS_TABS)[number]['key'];
+
+function requestMessage(error: unknown, fallback: string) {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return 'Your session expired. Sign in again to continue.';
+    if (error.status === 403) return 'Your account does not have permission for this action.';
+    return error.message;
+  }
+  return fallback;
+}
+
+function PlannerAlert({ message }: { message: string }) {
+  return (
+    <div role="alert" className="flex items-start gap-2 rounded-xl border border-[var(--state-error-border)] bg-[var(--state-error-bg)] p-3 text-sm text-[var(--state-error)]">
+      <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+      {message}
+    </div>
+  );
+}
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -277,7 +324,9 @@ function TimelineView({ timeline, totalSeconds }: { timeline: any[]; totalSecond
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function ExecutiveBrainPage() {
-  const [activeTab, setActiveTab] = useState<'goals' | 'plan' | 'tasks' | 'graph' | 'execution' | 'reflection' | 'learning' | 'collaboration' | 'governance' | 'autonomous' | 'certification' | 'status'>('goals');
+  const [activeTab, setActiveTab] = useState<PlannerTab>('goals');
+  const role = useAuthStore(state => state.user?.role);
+  const canPlan = role === 'admin' || role === 'manager';
   const [executionId, setExecutionId] = useState<string | null>(null);
   const [executionData, setExecutionData] = useState<any>(null);
   const [reflectionData, setReflectionData] = useState<any>(null);
@@ -289,409 +338,365 @@ export default function ExecutiveBrainPage() {
   const [isExecuting, setIsExecuting] = useState(false);
   const [isReflecting, setIsReflecting] = useState(false);
   const [isLearning, setIsLearning] = useState(false);
-  const [isCollaborating, setIsCollaborating] = useState(false);
   const [goalText, setGoalText] = useState('');
   const [loading, setLoading] = useState(false);
-  const [statusLoading, setStatusLoading] = useState(false);
+  const [statusLoading, setStatusLoading] = useState(true);
   const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [plannerStatus, setPlannerStatus] = useState<PlannerStatus | null>(null);
   const [history, setHistory] = useState<PlanResponse[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [refreshCount, setRefreshCount] = useState(0);
+  const pendingPlan = useRef(false);
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
+  const focusPlan = useRef(false);
+  const goalLength = goalText.trim().length;
+
+  const fetchStatus = useCallback(async () => {
+    setStatusLoading(true);
+    setStatusError(null);
+    try {
+      setPlannerStatus(await fetchAPI(BRAIN_API + '/planner/status'));
+    } catch (error) {
+      setStatusError(requestMessage(error, 'Planner status is unavailable.'));
+    } finally {
+      setStatusLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void fetchStatus(); }, [fetchStatus]);
+
+  const refresh = () => {
+    void fetchStatus();
+    setActionError(null);
+    setRefreshCount(count => count + 1);
+  };
+
+  function openTab(tab: PlannerTab) {
+    setActionError(null);
+    setActiveTab(tab);
+  }
+
+  function reviewPlan(nextPlan: PlanResponse) {
+    if (nextPlan.plan_id !== plan?.plan_id) {
+      setExecutionId(null);
+      setExecutionData(null);
+      setReflectionData(null);
+    }
+    focusPlan.current = true;
+    setPlan(nextPlan);
+    openTab('plan');
+  }
+
+  useEffect(() => {
+    if (activeTab === 'plan' && focusPlan.current && resultsHeading.current) {
+      resultsHeading.current.focus();
+      focusPlan.current = false;
+    }
+  }, [activeTab, plan]);
+
+  const submitGoal = async () => {
+    if (!canPlan || goalLength < MIN_GOAL_LENGTH || pendingPlan.current) return;
+    pendingPlan.current = true;
+    setLoading(true);
+    setError(null);
+    try {
+      const data: PlanResponse = await fetchAPI(BRAIN_API + '/plan', {
+        method: 'POST',
+        body: JSON.stringify({ goal_text: goalText.trim(), requested_by: 'dashboard' }),
+      });
+      reviewPlan(data);
+      setHistory(plans => [data, ...plans].slice(0, 10));
+      void fetchStatus();
+    } catch (error) {
+      setError(requestMessage(error, 'Could not generate a plan. Your goal is still here so you can retry.'));
+    } finally {
+      pendingPlan.current = false;
+      setLoading(false);
+    }
+  };
 
   const executePlan = async () => {
-    if (!plan) return;
+    if (!plan?.validation.passed || !canPlan || isExecuting) return;
     setIsExecuting(true);
+    setActionError(null);
     try {
-      const res = await fetch(`${API}/api/v1/executive-brain/execute`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(plan)
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setExecutionId(data.execution_id);
-        setActiveTab('execution');
-      }
-    } catch (e) {
-      console.error(e);
+      const data = await fetchAPI(BRAIN_API + '/execute/' + encodeURIComponent(plan.goal_id), { method: 'POST' });
+      setExecutionData(null);
+      setReflectionData(null);
+      setExecutionId(data.execution_id);
+      openTab('execution');
+    } catch (error) {
+      setActionError(requestMessage(error, 'Could not start the simulation.'));
     } finally {
       setIsExecuting(false);
     }
   };
 
   useEffect(() => {
-    if (activeTab === 'execution' && executionId) {
-      const interval = setInterval(async () => {
-        try {
-          const res = await fetch(`${API}/api/v1/executive-brain/execution/${executionId}`);
-          if (res.ok) {
-            const data = await res.json();
-            setExecutionData(data);
-          }
-        } catch (e) {}
-      }, 1000);
-      return () => clearInterval(interval);
-    }
-  }, [activeTab, executionId]);
-
-  const triggerReflection = async () => {
-    if (!executionId) return;
-    setIsReflecting(true);
-    try {
-      const res = await fetch(`${API}/api/v1/executive-brain/reflect`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ execution_id: executionId })
-      });
-      if (res.ok) {
-        fetchReflection();
+    if (activeTab !== 'execution' || !executionId) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const poll = async () => {
+      try {
+        const data = await fetchAPI(BRAIN_API + '/execution/' + encodeURIComponent(executionId));
+        if (cancelled) return;
+        setExecutionData(data);
+        if (data.status === 'running') timer = setTimeout(poll, 1000);
+      } catch (error) {
+        if (!cancelled) setActionError(requestMessage(error, 'Could not read the simulation status.'));
       }
-    } catch (e) {
-      console.error(e);
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [activeTab, executionId, refreshCount]);
+
+  async function triggerReflection() {
+    if (!executionId || isReflecting) return;
+    setIsReflecting(true);
+    setActionError(null);
+    try {
+      await fetchAPI(BRAIN_API + '/reflection', { method: 'POST', body: JSON.stringify({ execution_id: executionId }) });
+      setRefreshCount(count => count + 1);
+    } catch (error) {
+      setActionError(requestMessage(error, 'Could not create an execution review.'));
     } finally {
       setIsReflecting(false);
     }
-  };
+  }
 
-  const fetchReflection = useCallback(async () => {
-    if (!executionId) return;
-    try {
-      const res = await fetch(`${API}/api/v1/executive-brain/reflection/${executionId}`);
-      if (res.ok) {
-        setReflectionData(await res.json());
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  }, [executionId]);
-
-  const triggerLearning = async () => {
-    if (!executionId) return;
+  async function triggerLearning() {
+    if (!executionId || isLearning) return;
     setIsLearning(true);
+    setActionError(null);
     try {
-      const res = await fetch(`${API}/api/v1/learning/learn`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ execution_id: executionId })
-      });
-      if (res.ok) {
-        fetchLearning();
-      }
-    } catch (e) {
-      console.error(e);
+      await fetchAPI('/learning/learn', { method: 'POST', body: JSON.stringify({ execution_id: executionId }) });
+      setRefreshCount(count => count + 1);
+    } catch (error) {
+      setActionError(requestMessage(error, 'Could not record the learning entry.'));
     } finally {
       setIsLearning(false);
     }
-  };
-
-  const fetchLearning = useCallback(async () => {
-    try {
-      const [expRes, polRes, perfRes, knowRes] = await Promise.all([
-        fetch(`${API}/api/v1/learning/experiences`),
-        fetch(`${API}/api/v1/learning/policies`),
-        fetch(`${API}/api/v1/learning/performance`),
-        fetch(`${API}/api/v1/learning/knowledge`)
-      ]);
-      setLearningData({
-        experiences: expRes.ok ? await expRes.json() : [],
-        policies: polRes.ok ? await polRes.json() : [],
-        performance: perfRes.ok ? await perfRes.json() : { agents: [], tools: [] },
-        knowledge: knowRes.ok ? await knowRes.json() : []
-      });
-    } catch (e) {
-      console.error(e);
-    }
-  }, []);
+  }
 
   useEffect(() => {
-    if (activeTab === 'reflection' && executionId) {
-      fetchReflection();
-    }
-  }, [activeTab, executionId, fetchReflection]);
-
-  useEffect(() => {
-    if (activeTab === 'learning') {
-      fetchLearning();
-    }
-  }, [activeTab, fetchLearning]);
-
-  const fetchCollaboration = useCallback(async () => {
-    try {
-      const [trustRes, historyRes] = await Promise.all([
-        fetch(`${API}/api/v1/executive-brain/trust`),
-        fetch(`${API}/api/v1/executive-brain/collaboration/history`)
-      ]);
-      setCollaborationData({
-        trust: trustRes.ok ? await trustRes.json() : [],
-        history: historyRes.ok ? await historyRes.json() : []
-      });
-    } catch (e) {
-      console.error(e);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (activeTab === 'collaboration') {
-      fetchCollaboration();
-    }
-  }, [activeTab, fetchCollaboration]);
-
-  const fetchGovernance = useCallback(async () => {
-    try {
-      const [policiesRes, statusRes, auditRes] = await Promise.all([
-        fetch(`${API}/api/v1/executive-brain/governance/policies`),
-        fetch(`${API}/api/v1/executive-brain/governance/status`),
-        fetch(`${API}/api/v1/executive-brain/governance/audit`)
-      ]);
-      setGovernanceData({
-        policies: policiesRes.ok ? await policiesRes.json() : [],
-        approvals: statusRes.ok ? await statusRes.json() : [],
-        audit: auditRes.ok ? await auditRes.json() : []
-      });
-    } catch (e) {
-      console.error(e);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (activeTab === 'governance') {
-      fetchGovernance();
-    }
-  }, [activeTab, fetchGovernance]);
-
-  const fetchAutonomous = useCallback(async () => {
-    try {
-      const [flagsRes, historyRes, statusRes] = await Promise.all([
-        fetch(`${API}/api/v1/executive-brain/autonomous/feature-flags`),
-        fetch(`${API}/api/v1/executive-brain/autonomous/history`),
-        fetch(`${API}/api/v1/executive-brain/autonomous/status`)
-      ]);
-      setAutonomousData({
-        flags: flagsRes.ok ? await flagsRes.json() : {},
-        history: historyRes.ok ? await historyRes.json() : [],
-        active: statusRes.ok ? await statusRes.json() : []
-      });
-    } catch (e) {
-      console.error(e);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (activeTab === 'autonomous') {
-      fetchAutonomous();
-    }
-  }, [activeTab, fetchAutonomous]);
-
-  const fetchCertification = useCallback(async () => {
-    try {
-      const res = await fetch(`${API}/api/v1/executive-brain/certification/status`);
-      if (res.ok) setCertificationData(await res.json());
-    } catch (e) {
-      console.error(e);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (activeTab === 'certification') {
-      fetchCertification();
-    }
-  }, [activeTab, fetchCertification]);
-
-  // Load planner status
-  const fetchStatus = useCallback(async () => {
-    setStatusLoading(true);
-    try {
-      const res = await fetch(`${API}/api/v1/executive-brain/planner/status`);
-      if (res.ok) setPlannerStatus(await res.json());
-    } catch {}
-    setStatusLoading(false);
-  }, []);
-
-  useEffect(() => { fetchStatus(); }, [fetchStatus]);
-
-  const submitGoal = async () => {
-    if (!goalText.trim()) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(`${API}/api/v1/executive-brain/plan`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ goal_text: goalText.trim(), requested_by: 'dashboard' }),
-      });
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.detail || 'Planning failed');
+    let cancelled = false;
+    const loadSection = async () => {
+      switch (activeTab) {
+        case 'reflection': {
+          if (!executionId) return;
+          try {
+            const review = await fetchAPI(BRAIN_API + '/reflection/' + encodeURIComponent(executionId));
+            if (!cancelled) setReflectionData(review);
+          } catch (error) {
+            if (!(error instanceof ApiError && error.status === 404)) throw error;
+            if (!cancelled) setReflectionData(null);
+          }
+          break;
+        }
+        case 'learning': {
+          const [experiences, policies, performance, knowledge] = await Promise.all(
+            ['experiences', 'policies', 'performance', 'knowledge'].map(path => fetchAPI('/learning/' + path)),
+          );
+          if (!cancelled) setLearningData({ experiences, policies, performance, knowledge });
+          break;
+        }
+        case 'collaboration': {
+          const [trust, history] = await Promise.all([
+            fetchAPI(BRAIN_API + '/trust'), fetchAPI(BRAIN_API + '/collaboration/history'),
+          ]);
+          if (!cancelled) setCollaborationData({ trust, history });
+          break;
+        }
+        case 'governance': {
+          const [policies, approvals, audit] = await Promise.all(
+            ['policies', 'status', 'audit'].map(path => fetchAPI(BRAIN_API + '/governance/' + path)),
+          );
+          if (!cancelled) setGovernanceData({ policies, approvals, audit });
+          break;
+        }
+        case 'autonomous': {
+          const [flags, history, active] = await Promise.all(
+            ['feature-flags', 'history', 'status'].map(path => fetchAPI(BRAIN_API + '/autonomous/' + path)),
+          );
+          if (!cancelled) setAutonomousData({ flags, history, active });
+          break;
+        }
+        case 'certification': {
+          const certification = await fetchAPI(BRAIN_API + '/certification/status');
+          if (!cancelled) setCertificationData(certification);
+          break;
+        }
       }
-      const data: PlanResponse = await res.json();
-      setPlan(data);
-      setHistory(h => [data, ...h].slice(0, 10));
-      setActiveTab('plan');
-    } catch (e: any) {
-      setError(e.message);
-    }
-    setLoading(false);
-  };
+    };
+    void loadSection().catch(error => {
+      if (!cancelled) setActionError(requestMessage(error, 'Could not load this section. Use Refresh to try again.'));
+    });
+    return () => { cancelled = true; };
+  }, [activeTab, executionId, refreshCount]);
 
   const CategoryIcon = plan ? (CATEGORY_ICONS[plan.category] || Brain) : Brain;
 
   return (
-    <div className="flex flex-col h-full bg-[var(--bg-app)] text-[var(--text-primary)]">
-      {/* Header */}
-      <div className="border-b border-[var(--border-app)] bg-[var(--bg-card)] px-6 py-4 shrink-0">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-[var(--primary-purple-subtle)] border border-[var(--border-app)]">
-              <Brain size={20} className="text-[var(--primary-purple)]" />
+    <div className="mx-auto flex w-full min-w-0 max-w-screen-2xl flex-col gap-5 text-[var(--text-primary)]">
+      <header className="relative isolate overflow-hidden rounded-2xl border border-[var(--border-app)] bg-[var(--bg-card)] px-4 py-5 sm:px-7 sm:py-7">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top_right,var(--primary-purple-subtle),transparent_65%)]" />
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex gap-3 sm:gap-4">
+            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-[var(--border-app)] bg-[var(--primary-purple-subtle)] text-[var(--primary-purple)] sm:h-12 sm:w-12">
+              <Brain size={23} aria-hidden="true" />
             </div>
-            <div>
-              <h1 className="font-bold text-lg tracking-tight text-[var(--text-primary)]">Executive Brain</h1>
-              <p className="text-xs text-[var(--text-secondary)]">v2.0 Sprint 2 — Planning Engine</p>
+            <div className="min-w-0">
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Executive Brain</h1>
+              <p className="mt-1 max-w-lg text-sm text-[var(--text-secondary)]">Turn a warehouse goal into a plan you can review and simulate.</p>
             </div>
           </div>
-          <button
-            onClick={fetchStatus}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-[var(--text-secondary)] bg-[var(--bg-card)] border border-[var(--border-app)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] transition cursor-pointer"
-          >
-            <RefreshCw size={12} className={statusLoading ? 'animate-spin' : ''} />
-            Refresh
-          </button>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="border-b border-[var(--border-app)] bg-[var(--bg-card)] shrink-0">
-        <div className="flex overflow-x-auto no-scrollbar px-4">
-          {([
-            { key: 'goals', icon: Target, label: 'Goals' },
-            { key: 'plan', icon: ListChecks, label: 'Execution Plan' },
-            { key: 'tasks', icon: CheckCircle, label: 'Task Queue' },
-            { key: 'graph', icon: GitFork, label: 'Dependency Graph' },
-            { key: 'execution', icon: Zap, label: 'Live Execution' },
-            { key: 'reflection', icon: Shield, label: 'Reflection' },
-            { key: 'learning', icon: Brain, label: 'Learning Engine' },
-            { key: 'collaboration', icon: Users, label: 'Collaboration Network' },
-            { key: 'governance', icon: Lock, label: 'Governance & Approvals' },
-            { key: 'autonomous', icon: Play, label: 'Autonomous Operations' },
-            { key: 'certification', icon: Shield, label: 'Health & Certification' },
-            { key: 'status', icon: Activity, label: 'Planner Status' },
-          ] as const).map(tab => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === tab.key
-                  ? 'border-[var(--primary-purple)] text-[var(--primary-purple)]'
-                  : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <tab.icon size={14} />
-              {tab.label}
-              {tab.key === 'tasks' && plan && (
-                <span className="ml-1 px-1.5 py-0.5 rounded-full text-xs bg-[var(--primary-purple-subtle)] text-[var(--primary-purple)]">
-                  {plan.total_tasks}
-                </span>
-              )}
+          <div className="flex flex-wrap items-center gap-2">
+            <span role="status" className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--border-app)] bg-[var(--bg-card)] px-3 text-xs font-medium text-[var(--text-secondary)]">
+              <CircleDot size={13} aria-hidden="true" className={statusError ? 'text-[var(--state-error)]' : plannerStatus && !statusLoading ? 'text-[var(--state-success)]' : 'text-[var(--text-muted)]'} />
+              {statusLoading ? 'Checking planner…' : statusError ? 'Planner unavailable' : plannerStatus?.status === 'operational' ? 'Planner online' : 'Planner needs attention'}
+            </span>
+            <button type="button" onClick={refresh} disabled={statusLoading} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[var(--border-app)] bg-[var(--bg-card)] px-3 text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-60">
+              <RefreshCw size={14} aria-hidden="true" className={statusLoading ? 'animate-spin motion-reduce:animate-none' : ''} />
+              Refresh
             </button>
-          ))}
+          </div>
         </div>
-      </div>
+      </header>
 
-      {/* Content */}
-      <div className="flex-1 overflow-y-auto p-6">
+      <nav aria-label="Executive Brain sections" className="grid min-w-0 grid-cols-2 gap-1.5 rounded-2xl border border-[var(--border-app)] bg-[var(--bg-card)] p-2 sm:grid-cols-3 lg:flex lg:flex-wrap lg:items-center">
+        {PLANNING_TABS.map(tab => (
+          <button
+            type="button"
+            key={tab.key}
+            onClick={() => openTab(tab.key)}
+            aria-current={activeTab === tab.key ? 'page' : undefined}
+            className="flex min-h-10 min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] aria-[current=page]:bg-[var(--primary-purple-subtle)] aria-[current=page]:text-[var(--primary-purple)] sm:text-sm"
+          >
+            <tab.icon size={15} className="shrink-0" aria-hidden="true" />
+            <span className="min-w-0">{tab.label}</span>
+            {tab.key === 'tasks' && plan && <span className="shrink-0 text-xs tabular-nums">({plan.total_tasks})</span>}
+          </button>
+        ))}
+        <div className="relative col-span-full min-w-0 lg:ml-auto">
+          <select
+            aria-label="More sections"
+            value={OPERATIONS_TABS.some(tab => tab.key === activeTab) ? activeTab : ''}
+            onChange={event => {
+              const tab = OPERATIONS_TABS.find(item => item.key === event.currentTarget.value);
+              if (tab) openTab(tab.key);
+            }}
+            className="min-h-10 w-full appearance-none rounded-lg border border-[var(--border-app)] bg-[var(--bg-input)] py-2 pr-8 pl-3 text-sm text-[var(--text-primary)] lg:max-w-56"
+          >
+            <option value="" disabled>More sections</option>
+            {OPERATIONS_TABS.map(tab => <option key={tab.key} value={tab.key}>{tab.label}</option>)}
+          </select>
+          <ChevronDown size={14} className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[var(--text-secondary)]" aria-hidden="true" />
+        </div>
+      </nav>
 
-        {/* ── GOALS TAB ──────────────────────────────────────────────── */}
+      {statusError && <PlannerAlert message={statusError} />}
+      {actionError && <PlannerAlert message={actionError} />}
+      <div className="min-w-0" aria-busy={loading}>
         {activeTab === 'goals' && (
-          <div className="max-w-3xl mx-auto space-y-6">
-            {/* Goal Input */}
-            <div className="rounded-2xl border border-[var(--border-app)] bg-[var(--bg-card)] shadow-xs p-6">
-              <h2 className="font-semibold text-[var(--text-primary)] mb-1 flex items-center gap-2">
-                <Target size={16} className="text-[var(--primary-purple)]" />
-                Submit a Business Goal
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)] mb-4">
-                The Executive Brain will classify, plan, assign agents and tools, and validate the plan.
-              </p>
-
-              <div className="relative">
-                <textarea
-                  value={goalText}
-                  onChange={e => setGoalText(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter' && e.ctrlKey) submitGoal(); }}
-                  rows={3}
-                  placeholder="e.g. Reduce expiry losses across all perishable categories"
-                  className="w-full bg-[var(--bg-input)] border border-[var(--border-app)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-placeholder)] focus:outline-none focus:border-[var(--border-focus)] resize-none"
-                />
+          <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(15rem,1fr)]">
+            <form
+              onSubmit={event => { event.preventDefault(); void submitGoal(); }}
+              className="min-w-0 space-y-5 rounded-2xl border border-[var(--border-app)] bg-[var(--bg-card)] p-4 sm:p-6"
+            >
+              <div>
+                <h2 className="text-lg font-semibold">Create a warehouse plan</h2>
+                <p className="mt-1 text-sm text-[var(--text-secondary)]">Describe what you want to improve. Include a warehouse, product, or time frame when it matters.</p>
               </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 mt-3">
-                <div className="flex flex-wrap gap-2">
-                  {EXAMPLE_GOALS.map(eg => (
+              <div className="space-y-2">
+                <label htmlFor="warehouse-goal" className="block text-sm font-medium">Business goal</label>
+                <textarea
+                  id="warehouse-goal"
+                  value={goalText}
+                  onChange={event => { setGoalText(event.target.value); setError(null); }}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                      event.preventDefault();
+                      void submitGoal();
+                    }
+                  }}
+                  rows={4}
+                  maxLength={MAX_GOAL_LENGTH}
+                  disabled={loading}
+                  placeholder="Example: Review dairy batches due to expire in the next 7 days"
+                  aria-describedby="goal-length"
+                  className="w-full resize-y rounded-xl border border-[var(--border-app)] bg-[var(--bg-input)] px-4 py-3 text-sm leading-relaxed placeholder:text-[var(--text-placeholder)] focus-visible:outline-2 focus-visible:outline-[var(--border-focus)]"
+                />
+                <p id="goal-length" className="text-right text-xs tabular-nums text-[var(--text-secondary)]">{goalLength} / {MAX_GOAL_LENGTH}</p>
+              </div>
+              {error && <PlannerAlert message={error} />}
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={!canPlan || loading || goalLength < MIN_GOAL_LENGTH}
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--btn-primary)] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--btn-primary-hover)] disabled:cursor-not-allowed disabled:opacity-55 sm:w-auto"
+                >
+                  {loading ? <Loader2 size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <Send size={16} aria-hidden="true" />}
+                  {loading ? 'Generating plan…' : 'Generate Plan'}
+                </button>
+                {loading && <span role="status" className="text-sm text-[var(--text-secondary)]">Building tasks and checking dependencies.</span>}
+                {role && !canPlan && <p className="text-sm text-[var(--text-secondary)]">Plan creation is available to managers and administrators.</p>}
+                {canPlan && goalLength > 0 && goalLength < MIN_GOAL_LENGTH && <p className="text-sm text-[var(--text-secondary)]">Enter at least {MIN_GOAL_LENGTH} characters.</p>}
+              </div>
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Start with an example</p>
+                <div className="grid gap-2 min-[360px]:grid-cols-2">
+                  {EXAMPLE_GOALS.map(example => (
                     <button
-                      key={eg}
-                      onClick={() => setGoalText(eg)}
-                      className="px-2.5 py-1 rounded-lg text-xs border border-[var(--border-app)] bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition cursor-pointer"
+                      type="button"
+                      key={example.label}
+                      disabled={loading}
+                      aria-pressed={goalText === example.goal}
+                      onClick={() => { setGoalText(example.goal); setError(null); }}
+                      className="flex min-w-0 items-start gap-2.5 rounded-xl border border-[var(--border-app)] bg-[var(--bg-surface-elevated)] p-3 text-left transition-colors hover:bg-[var(--bg-hover)] aria-pressed:border-[var(--primary-purple)] aria-pressed:bg-[var(--primary-purple-subtle)] disabled:opacity-60"
                     >
-                      {eg}
+                      <example.icon size={16} className="mt-0.5 shrink-0 text-[var(--primary-purple)]" aria-hidden="true" />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium leading-tight">{example.label}</span>
+                        <span className="mt-0.5 block text-xs text-[var(--text-secondary)]">{example.detail}</span>
+                      </span>
                     </button>
                   ))}
                 </div>
-                <button
-                  onClick={submitGoal}
-                  disabled={loading || !goalText.trim()}
-                  className="flex items-center gap-2 px-5 py-2 rounded-xl bg-[var(--btn-primary)] text-white text-sm font-medium hover:bg-[var(--btn-primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
-                >
-                  {loading ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
-                  {loading ? 'Planning…' : 'Generate Plan'}
-                </button>
               </div>
+            </form>
 
-              {error && (
-                <div className="mt-3 p-3 rounded-lg bg-[var(--state-error-bg)] border border-[var(--state-error-border)] text-[var(--state-error)] text-sm flex items-center gap-2">
-                  <AlertTriangle size={14} />
-                  {error}
-                </div>
+            <aside className="min-w-0 space-y-4">
+              <section className="space-y-4 rounded-2xl border border-[var(--border-app)] bg-[var(--bg-card)] p-4 sm:p-5">
+                <h2 className="flex items-center gap-2 text-sm font-semibold"><Shield size={17} className="text-[var(--primary-purple)]" aria-hidden="true" /> Review before running</h2>
+                <p className="text-sm leading-relaxed text-[var(--text-secondary)]">Check the assigned tasks, timing, and dependencies. A simulation tests the workflow without changing warehouse records.</p>
+                <Link href="/executive-assistant" className="inline-flex min-h-9 items-center gap-2 text-sm font-semibold text-[var(--primary-purple)] hover:underline">
+                  Check warehouse records <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+              </section>
+              {history.length > 0 && (
+                <section className="rounded-2xl border border-[var(--border-app)] bg-[var(--bg-card)] p-4 sm:p-5">
+                  <h2 className="flex items-center gap-2 text-sm font-semibold"><Clock size={16} className="text-[var(--primary-purple)]" aria-hidden="true" /> Plans from this session</h2>
+                  <ul className="mt-3 divide-y divide-[var(--border-app)]">
+                    {history.map(item => (
+                      <li key={item.plan_id}>
+                        <button type="button" onClick={() => reviewPlan(item)} className="flex w-full min-w-0 items-center justify-between gap-2 rounded-lg py-3 text-left hover:text-[var(--primary-purple)]">
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-medium">{item.goal_text}</span>
+                            <span className="block text-xs text-[var(--text-secondary)]">{item.total_tasks} tasks · est. {fmtDuration(item.estimated_total_seconds)}</span>
+                          </span>
+                          <ChevronRight size={16} className="shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               )}
-            </div>
-
-            {/* Goal History */}
-            {history.length > 0 && (
-              <div>
-                <h3 className="text-sm font-semibold text-[var(--text-secondary)] mb-3 flex items-center gap-2">
-                  <Clock size={14} />
-                  Recent Goals
-                </h3>
-                <div className="space-y-2">
-                  {history.map((h, i) => {
-                    const CatIcon = CATEGORY_ICONS[h.category] || Brain;
-                    return (
-                      <button
-                        key={i}
-                        onClick={() => { setPlan(h); setActiveTab('plan'); }}
-                        className="w-full text-left p-4 rounded-xl border border-[var(--border-app)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] transition group cursor-pointer"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <CatIcon size={14} className="text-[var(--primary-purple)] shrink-0" />
-                            <div className="min-w-0">
-                              <p className="text-sm text-[var(--text-primary)] font-medium truncate">{h.goal_text}</p>
-                              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                                {h.total_tasks} tasks · est. {fmtDuration(h.estimated_total_seconds)}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <Badge label={h.category.replace('_', ' ')} color="#6366f1" />
-                            <Badge label={h.priority} color={PRIORITY_COLORS[h.priority]} />
-                            <ChevronRight size={14} className="text-[var(--text-muted)] group-hover:text-[var(--text-primary)] transition" />
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+            </aside>
           </div>
         )}
 
@@ -701,19 +706,20 @@ export default function ExecutiveBrainPage() {
             {!plan ? (
               <div className="flex flex-col items-center justify-center h-64 text-[var(--text-muted)] gap-3">
                 <Brain size={40} className="opacity-40" />
-                <p>No plan generated yet. Submit a goal in the Goals tab.</p>
+                <p>No plan generated yet.</p>
+                <button type="button" onClick={() => openTab('goals')} className="rounded-lg border border-[var(--border-app)] px-3 py-2 text-[var(--primary-purple)] hover:bg-[var(--bg-hover)]">Create a plan</button>
               </div>
             ) : (
               <>
                 {/* Goal metadata card */}
                 <div className="rounded-2xl border border-[var(--border-app)] bg-[var(--bg-card)] shadow-xs p-5">
                   <div className="flex items-start justify-between gap-4 flex-wrap">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2.5 rounded-xl bg-[var(--primary-purple-subtle)] border border-[var(--border-app)]">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <div className="shrink-0 p-2.5 rounded-xl bg-[var(--primary-purple-subtle)] border border-[var(--border-app)]">
                         <CategoryIcon size={18} className="text-[var(--primary-purple)]" />
                       </div>
-                      <div>
-                        <h2 className="font-bold text-[var(--text-primary)] text-base">{plan.goal_text}</h2>
+                      <div className="min-w-0">
+                        <h2 ref={resultsHeading} tabIndex={-1} className="wrap-anywhere text-lg font-bold text-[var(--text-primary)]">{plan.goal_text}</h2>
                         <p className="text-xs text-[var(--text-secondary)] mt-0.5">Plan ID: {plan.plan_id.slice(0, 8)}…</p>
                       </div>
                     </div>
@@ -745,12 +751,17 @@ export default function ExecutiveBrainPage() {
                   </div>
 
                   <div className="mt-3 p-3 rounded-xl bg-[var(--primary-purple-subtle)] border border-[var(--border-app)]">
-                    <p className="text-xs text-[var(--text-secondary)]"><span className="text-[var(--primary-purple)] font-semibold">Expected Outcome: </span>{plan.expected_outcome}</p>
+                    <p className="text-sm text-[var(--text-secondary)]"><span className="font-semibold text-[var(--primary-purple)]">Planning target </span>{plan.expected_outcome}</p>
                   </div>
 
+                  {plan.validation.issues.length > 0 && (
+                    <div className="mt-3 space-y-2">
+                      {plan.validation.issues.map((issue, index) => <PlannerAlert key={index} message={issue.message} />)}
+                    </div>
+                  )}
                   {plan.validation.warnings.length > 0 && (
                     <div className="mt-3 space-y-1">
-                      {plan.validation.warnings.map((w: any, i: number) => (
+                      {plan.validation.warnings.map((w, i) => (
                         <div key={i} className="p-2.5 rounded-lg bg-[var(--state-warning-bg)] border border-[var(--state-warning-border)] text-[var(--state-warning)] text-xs flex items-start gap-2">
                           <AlertTriangle size={12} className="mt-0.5 shrink-0" />
                           {w.message}
@@ -759,14 +770,16 @@ export default function ExecutiveBrainPage() {
                     </div>
                   )}
 
-                  <div className="mt-4 flex justify-end">
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-app)] pt-4">
+                    <button type="button" onClick={() => openTab('goals')} className="min-h-10 rounded-lg px-3 text-sm font-medium text-[var(--primary-purple)] hover:bg-[var(--bg-hover)]">Back to goals</button>
                     <button
+                      type="button"
                       onClick={executePlan}
-                      disabled={isExecuting || !plan.validation.passed}
-                      className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--btn-primary)] text-white text-sm font-medium hover:bg-[var(--btn-primary-hover)] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed transition"
+                      disabled={!canPlan || isExecuting || !plan.validation.passed || executionData?.status === 'running'}
+                      className="flex min-h-10 items-center gap-2 px-4 py-2 rounded-xl bg-[var(--btn-primary)] text-white text-sm font-medium hover:bg-[var(--btn-primary-hover)] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed transition"
                     >
                       {isExecuting ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />}
-                      Execute Plan (Safe Mode)
+                      {isExecuting ? 'Starting simulation…' : 'Run simulation'}
                     </button>
                   </div>
                 </div>
@@ -848,11 +861,11 @@ export default function ExecutiveBrainPage() {
                 <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
                   <h3 className="font-semibold text-[var(--text-primary)] text-sm flex items-center gap-2">
                     <Zap size={14} className="text-[var(--primary-purple)]" />
-                    Live Execution Engine
+                    Plan simulation
                   </h3>
                   <div className="flex items-center gap-3">
                     <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-[var(--state-info-bg)] border border-[var(--state-info-border)] text-[var(--state-info)] text-xs font-medium uppercase">
-                      <Shield size={12} /> Safe Mode: Read-Only
+                      <Shield size={12} /> Read-only simulation
                     </div>
                     {executionData?.status === 'running' && (
                       <div className="flex items-center gap-2">
@@ -866,17 +879,30 @@ export default function ExecutiveBrainPage() {
                         <span className="text-xs text-[var(--state-success)] font-medium">COMPLETED</span>
                       </div>
                     )}
+                    {executionData?.status === 'failed' && <Badge label="Failed" color="#ef4444" />}
                   </div>
                 </div>
 
                 <div className="p-4 rounded-xl border border-[var(--border-app)] bg-[var(--bg-surface-elevated)]">
-                   <p className="text-sm text-[var(--text-secondary)]">Execution ID: <span className="text-[var(--text-primary)] font-mono font-medium">{executionId}</span></p>
-                   {executionData?.aggregated_results && (
+                   <p className="wrap-anywhere text-sm text-[var(--text-secondary)]">Execution ID <span className="text-[var(--text-primary)] font-mono font-medium">{executionId}</span></p>
+                   {(!executionData || executionData.status === 'running') && !actionError && (
+                     <p role="status" className="mt-3 text-sm text-[var(--text-secondary)]">Running the simulation…</p>
+                   )}
+                   {executionData?.status === 'failed' && <p role="alert" className="mt-3 text-sm text-[var(--state-error)]">The simulation stopped before completing. Review the run details and try again.</p>}
+                   {executionData?.status === 'completed' && (
+                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                       <p role="status" className="text-sm font-medium">{executionData.aggregated_results?.total_tasks_executed ?? 0} tasks simulated.</p>
+                       <button type="button" onClick={() => openTab('reflection')} className="rounded-lg border border-[var(--border-app)] px-3 py-2 text-sm font-medium text-[var(--primary-purple)] hover:bg-[var(--bg-hover)]">Review run</button>
+                     </div>
+                   )}
+                   {(executionData?.aggregated_results || executionData?.error) && (
                      <div className="mt-4 space-y-3">
-                       <h4 className="text-sm font-medium text-[var(--text-primary)]">Execution Summary</h4>
-                       <pre className="p-4 bg-[var(--bg-card)] rounded-lg text-xs text-[var(--text-primary)] font-mono overflow-auto border border-[var(--border-app)]">
-                         {JSON.stringify(executionData.aggregated_results, null, 2)}
-                       </pre>
+                       <details>
+                         <summary className="cursor-pointer text-sm font-medium text-[var(--primary-purple)]">Run details</summary>
+                         <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap wrap-anywhere rounded-lg border border-[var(--border-app)] bg-[var(--bg-card)] p-4 font-mono text-xs">
+                           {JSON.stringify(executionData.aggregated_results ?? executionData.error, null, 2)}
+                         </pre>
+                       </details>
                      </div>
                    )}
                 </div>
@@ -980,14 +1006,14 @@ export default function ExecutiveBrainPage() {
             ) : !reflectionData ? (
               <div className="flex flex-col items-center justify-center h-64 text-[var(--text-muted)] gap-4">
                 <Shield size={40} className="opacity-40" />
-                <p>No reflection data available.</p>
+                <p className="text-center">{executionData?.status === 'completed' ? 'The simulation is ready to review.' : 'Complete a simulation to review the run.'}</p>
                 <button
                   onClick={triggerReflection}
-                  disabled={isReflecting}
+                  disabled={isReflecting || !canPlan || executionData?.status !== 'completed'}
                   className="px-4 py-2 rounded-xl bg-[var(--btn-primary)] text-white text-sm hover:bg-[var(--btn-primary-hover)] transition disabled:opacity-50 flex items-center gap-2 cursor-pointer"
                 >
                   {isReflecting ? <Loader2 size={16} className="animate-spin" /> : <Brain size={16} />}
-                  Trigger Reflection Engine
+                  {isReflecting ? 'Preparing review…' : 'Create simulation review'}
                 </button>
               </div>
             ) : (
@@ -997,10 +1023,10 @@ export default function ExecutiveBrainPage() {
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <h2 className="text-xl font-bold text-[var(--text-primary)] mb-2 flex items-center gap-2">
-                        <Shield size={20} className="text-[var(--primary-purple)]" /> Reflection Engine Brief
+                        <Shield size={20} className="text-[var(--primary-purple)]" /> Simulation review
                       </h2>
                       <p className="text-sm text-[var(--text-secondary)] max-w-2xl">
-                        {reflectionData.executive_summary.split('**Reasoning**')[0] || "Review the comprehensive analysis of the execution plan."}
+                          {reflectionData.executive_summary?.split('**Reasoning**')[0]}
                       </p>
                     </div>
                     <div className="text-right shrink-0">
@@ -1092,7 +1118,7 @@ export default function ExecutiveBrainPage() {
                             <p className="text-xs text-[var(--text-secondary)] mt-1 max-w-2xl">{alt.description}</p>
                           </div>
                           <div className="text-right shrink-0">
-                            <div className="text-sm font-bold text-[var(--text-primary)]">${alt.cost.toLocaleString()}</div>
+                            <div className="text-sm font-bold text-[var(--text-primary)]">₹{alt.cost.toLocaleString()}</div>
                             <div className="text-xs text-[var(--text-muted)]">Est. Cost</div>
                           </div>
                         </div>
@@ -1112,13 +1138,6 @@ export default function ExecutiveBrainPage() {
                             <span className="text-[var(--text-primary)]">{alt.expected_benefit}</span>
                           </div>
                         </div>
-                        {alt.rank === 1 && (
-                          <div className="mt-4 pt-4 border-t border-[var(--border-app)] flex justify-end">
-                            <button className="px-5 py-2 bg-[var(--btn-primary)] hover:bg-[var(--btn-primary-hover)] text-white text-sm font-medium rounded-lg transition cursor-pointer">
-                              Approve & Execute (Production)
-                            </button>
-                          </div>
-                        )}
                       </div>
                     ))}
                   </div>
@@ -1143,7 +1162,7 @@ export default function ExecutiveBrainPage() {
                 <p>No learning data available for this execution cycle.</p>
                 <button
                   onClick={triggerLearning}
-                  disabled={isLearning}
+                  disabled={isLearning || !canPlan || executionData?.status !== 'completed'}
                   className="px-4 py-2 rounded-xl bg-[var(--btn-primary)] text-white text-sm hover:bg-[var(--btn-primary-hover)] transition disabled:opacity-50 flex items-center gap-2 cursor-pointer"
                 >
                   {isLearning ? <Loader2 size={16} className="animate-spin" /> : <Activity size={16} />}
@@ -1372,10 +1391,6 @@ export default function ExecutiveBrainPage() {
                             </div>
                             <div className="flex items-center justify-between mt-2">
                               <span className="text-xs text-[var(--text-muted)]">Goal: {app.goal_id.slice(0, 8)}...</span>
-                              <div className="flex gap-2">
-                                <button className="px-3 py-1 bg-[var(--state-success-bg)] text-[var(--state-success)] text-xs font-semibold rounded hover:opacity-80 transition cursor-pointer">Approve</button>
-                                <button className="px-3 py-1 bg-[var(--state-error-bg)] text-[var(--state-error)] text-xs font-semibold rounded hover:opacity-80 transition cursor-pointer">Reject</button>
-                              </div>
                             </div>
                           </div>
                         ))
@@ -1468,11 +1483,11 @@ export default function ExecutiveBrainPage() {
                         Object.entries(autonomousData.flags).map(([key, enabled]: any, i: number) => (
                           <div key={i} className="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-surface-elevated)] border border-[var(--border-app)]">
                             <span className="font-bold text-[var(--text-primary)] text-sm block">{key}</span>
-                            <button
+                            <span
                               className={`px-3 py-1 text-xs font-bold rounded transition ${enabled ? 'bg-[var(--state-success-bg)] text-[var(--state-success)]' : 'bg-[var(--bg-hover)] text-[var(--text-muted)]'}`}
                             >
                               {enabled ? 'ENABLED' : 'DISABLED'}
-                            </button>
+                            </span>
                           </div>
                         ))
                       )}

@@ -233,7 +233,7 @@ class AIInsightsEngine:
 
         if anomalies:
             top = anomalies[0]
-            observation = f"High cost detected in '{top['category']}' category: ${top['amount']:,.2f}."
+            observation = f"High cost detected in '{top['category']}' category: INR {top['amount']:,.2f}."
             causes = [
                 f"Elevated spending in {top['category']} exceeds budget threshold.",
                 "Possible inefficiencies in procurement or operational workflows.",
@@ -375,7 +375,7 @@ class AIInsightsEngine:
             trend = self._get_revenue_trend()
             return {
                 "query": query,
-                "answer": f"Current period revenue is ${trend['current']:,.2f}, "
+                "answer": f"Current period revenue is INR {trend['current']:,.2f}, "
                           f"representing a {trend['change_pct']}% change vs prior period.",
                 "evidence": trend,
                 "recommendations": ["Review top revenue drivers.", "Explore growth opportunities."],
@@ -388,7 +388,7 @@ class AIInsightsEngine:
             net_profit = engine.calculate_net_profit(period_start)
             return {
                 "query": query,
-                "answer": f"Net profit for the current 30-day period is ${net_profit:,.2f}.",
+                "answer": f"Net profit for the current 30-day period is INR {net_profit:,.2f}.",
                 "evidence": {"net_profit": net_profit},
                 "recommendations": ["Review cost reduction opportunities.", "Optimize high-margin products."],
             }

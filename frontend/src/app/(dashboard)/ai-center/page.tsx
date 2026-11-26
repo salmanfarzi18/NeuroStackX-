@@ -538,11 +538,11 @@ export default function AICenterPage() {
               <p className="text-[10px] text-[var(--text-secondary)] uppercase font-bold">Emergencies</p>
             </div>
             <div className="bg-[var(--bg-surface-elevated)] rounded-xl p-3 text-center border border-[var(--border-app)]">
-              <p className="text-lg font-black text-[var(--state-error)] font-mono">${expiryStats.estimated_loss.toFixed(2)}</p>
+              <p className="text-lg font-black text-[var(--state-error)] font-mono">₹{expiryStats.estimated_loss.toFixed(2)}</p>
               <p className="text-[10px] text-[var(--text-secondary)] uppercase font-bold">Est. Loss</p>
             </div>
             <div className="bg-[var(--bg-surface-elevated)] rounded-xl p-3 text-center border border-[var(--border-app)]">
-              <p className="text-lg font-black text-[var(--state-success)] font-mono">${expiryStats.estimated_recovery.toFixed(2)}</p>
+              <p className="text-lg font-black text-[var(--state-success)] font-mono">₹{expiryStats.estimated_recovery.toFixed(2)}</p>
               <p className="text-[10px] text-[var(--text-secondary)] uppercase font-bold">Est. Recovery</p>
             </div>
           </div>

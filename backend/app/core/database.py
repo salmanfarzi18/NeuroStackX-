@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from sqlalchemy import create_engine, event, text
-from sqlalchemy.engine import URL
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import declarative_base, sessionmaker
 
@@ -28,6 +28,16 @@ def connect_mysql():
 
 
 def connect_database():
+    if settings.DATABASE_URL:
+        url = make_url(settings.DATABASE_URL)
+        if url.get_backend_name() not in {"postgres", "postgresql"}:
+            raise ValueError("DATABASE_URL must use PostgreSQL.")
+        postgres = create_engine(
+            url.set(drivername="postgresql+psycopg"), pool_pre_ping=True,
+            pool_size=5, max_overflow=3, connect_args={"connect_timeout": 5},
+            hide_parameters=True,
+        )
+        return postgres, False
     if settings.is_production or settings.DATABASE_MODE == "mysql":
         return connect_mysql(), False
 

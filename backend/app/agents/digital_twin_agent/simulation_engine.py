@@ -34,7 +34,7 @@ class SimulationEngine:
         elif scenario_upper == "PROMOTION_SUCCESS":
             return {
                 "scenario": scenario,
-                "business_impact": "Clearance campaigns sell out expiring batches within 7 days, saving $5,200 in waste losses.",
+                "business_impact": "Clearance campaigns sell out expiring batches within 7 days, saving INR 5,200 in waste losses.",
                 "cost_impact": 5200.0,
                 "space_impact": -15.0,
                 "operational_impact": "High retrieval volume from Promotion zone. Expiring inventory cleared."
@@ -42,7 +42,7 @@ class SimulationEngine:
         elif scenario_upper == "MASS_EXPIRY_EVENT":
             return {
                 "scenario": scenario,
-                "business_impact": "Loss of entire inventory in critical temperature zone. $12,500 write-off expected.",
+                "business_impact": "Loss of entire inventory in critical temperature zone. INR 12,500 write-off expected.",
                 "cost_impact": -12500.0,
                 "space_impact": -30.0,
                 "operational_impact": "Disposal operations active. Quarantine zone utilization at 100%."

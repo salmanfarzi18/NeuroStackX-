@@ -2,13 +2,15 @@ import os
 import cv2
 import uuid
 from datetime import datetime
+from pathlib import Path
 from sqlalchemy.orm import Session
 from sqlalchemy import func
+from app.core.config import settings
 from app.models.models import VisionDetection, VisionAudit, Product, Inventory
 
 class DatabaseService:
     def __init__(self):
-        self.images_dir = os.path.join(os.path.dirname(__file__), "captures")
+        self.images_dir = (settings.DATA_DIR or Path(__file__).resolve().parent) / "captures"
         os.makedirs(self.images_dir, exist_ok=True)
 
     def save_image(self, frame, detections) -> tuple:
@@ -43,7 +45,8 @@ class DatabaseService:
 
         filename = f"capture_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}.jpg"
         filepath = os.path.join(self.images_dir, filename)
-        cv2.imwrite(filepath, frame)
+        if not cv2.imwrite(filepath, frame):
+            raise OSError("The camera capture could not be saved.")
         return filename, total_objects, unknown_objects
 
     def process_detection(self, db: Session, detections: list, frame=None):

@@ -551,7 +551,7 @@ export default function ProductsPage() {
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1.5">
-                    Price ($) *
+                    Price (₹) *
                   </label>
                   <input
                     type="number"

@@ -98,7 +98,7 @@ class TimelineEngine:
                     "event_type": "Financial Forecast",
                     "target_entity": "Company-wide",
                     "title": "Financial Target Milestone",
-                    "description": f"Expected revenue: ${fp.predicted_revenue:,.2f}, gross profit: ${fp.predicted_gross_profit:,.2f}.",
+                    "description": f"Expected revenue: INR {fp.predicted_revenue:,.2f}, gross profit: INR {fp.predicted_gross_profit:,.2f}.",
                     "severity": "Medium",
                     "value": fp.predicted_gross_profit
                 })

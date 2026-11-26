@@ -3,10 +3,14 @@ Execution Engine - Sprint 3
 Orchestrates the safe execution of tasks by interacting with the Task Scheduler, Agent Runtime, and Result Aggregator.
 """
 import asyncio
+import json
 import logging
 import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.models.eb_models import EBExecution
 
 from ..agent_runtime.adaptors import get_adaptor
 from ..task_scheduler.scheduler import TaskScheduler
@@ -30,12 +34,27 @@ class ExecutionEngine:
         # In-memory result store for sprint 3
         self._execution_results: Dict[str, Dict[str, Any]] = {}
 
-    async def execute_plan(self, plan_dict: Dict[str, Any], context_id: str) -> str:
+    async def execute_plan(
+        self,
+        plan_dict: Dict[str, Any],
+        context_id: str,
+        execution_sessions: sessionmaker[Session] | None = None,
+    ) -> str:
         """
         Starts the execution of a plan in the background.
         Returns the execution_id immediately.
         """
         execution_id = str(uuid.uuid4())
+        if execution_sessions is not None:
+            with execution_sessions.begin() as db:
+                db.add(EBExecution(
+                    execution_id=execution_id,
+                    plan_id=plan_dict["plan_id"],
+                    goal_id=plan_dict["goal_id"],
+                    status="running",
+                    start_time=datetime.utcnow(),
+                    safe_mode=self.safe_mode,
+                ))
         
         # Publish start event
         EBEventBus.publish_execution_started(
@@ -52,12 +71,18 @@ class ExecutionEngine:
             ctx.add_history("execution_started", "system", f"Started execution {execution_id} in Safe Mode.")
 
         # Spawn background task
-        task = asyncio.create_task(self._run_loop(execution_id, plan_dict, context_id))
+        task = asyncio.create_task(self._run_loop(execution_id, plan_dict, context_id, execution_sessions))
         self._active_executions[execution_id] = task
         
         return execution_id
 
-    async def _run_loop(self, execution_id: str, plan_dict: Dict[str, Any], context_id: str) -> None:
+    async def _run_loop(
+        self,
+        execution_id: str,
+        plan_dict: Dict[str, Any],
+        context_id: str,
+        execution_sessions: sessionmaker[Session] | None,
+    ) -> None:
         """
         The core execution loop resolving DAG dependencies.
         """
@@ -71,8 +96,7 @@ class ExecutionEngine:
                 if not ready_tasks:
                     # Deadlock prevention
                     if not scheduler.running_tasks:
-                        logger.error(f"Execution {execution_id} stalled. No ready tasks and no running tasks.")
-                        break
+                        raise RuntimeError("Task dependencies could not be resolved.")
                     await asyncio.sleep(0.5)
                     continue
 
@@ -116,11 +140,7 @@ class ExecutionEngine:
                 status = "completed"
                 aggregated = ResultAggregator.aggregate(task_results)
                 
-            self._execution_results[execution_id] = {
-                "status": status,
-                "end_time": datetime.utcnow().isoformat(),
-                "aggregated_results": aggregated
-            }
+            self._finish_run(execution_id, status, aggregated, execution_sessions)
             
             EBEventBus.publish_execution_completed(execution_id, status, aggregated)
             
@@ -133,11 +153,36 @@ class ExecutionEngine:
         except Exception as e:
             logger.exception(f"Execution {execution_id} encountered critical error.")
             EBEventBus.publish_execution_completed(execution_id, "failed", {})
-            self._execution_results[execution_id] = {"status": "failed", "error": str(e)}
+            try:
+                self._finish_run(execution_id, "failed", {"error": "The simulation stopped unexpectedly."}, execution_sessions)
+            except Exception:
+                logger.exception("Could not save simulation %s", execution_id)
+                self._execution_results[execution_id] = {"status": "failed", "error": "The simulation result could not be saved."}
 
         finally:
             if execution_id in self._active_executions:
                 del self._active_executions[execution_id]
+
+    def _finish_run(
+        self,
+        execution_id: str,
+        status: str,
+        results: Dict[str, Any],
+        execution_sessions: sessionmaker[Session] | None,
+    ) -> None:
+        ended = datetime.utcnow()
+        if execution_sessions is not None:
+            with execution_sessions.begin() as db:
+                run = db.query(EBExecution).filter_by(execution_id=execution_id).one()
+                run.status = status
+                run.end_time = ended
+                run.updated_at = ended
+                run.aggregated_results_json = json.dumps(results)
+        self._execution_results[execution_id] = {
+            "status": status,
+            "end_time": ended.isoformat(),
+            "aggregated_results": results,
+        }
 
     async def _execute_single_task(self, execution_id: str, task: Dict[str, Any], context_id: str) -> Dict[str, Any]:
         """
@@ -153,9 +198,6 @@ class ExecutionEngine:
 
         result = {"status": "failed", "error": "Unknown"}
         try:
-            # Simulate async work slightly
-            await asyncio.sleep(task.get("estimated_duration_seconds", 1) * 0.1)  # scaled down for sim
-            
             adaptor = get_adaptor(agent_name)
             adaptor.initialize()
             

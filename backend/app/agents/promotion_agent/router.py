@@ -36,13 +36,10 @@ def get_high_priority_campaigns(db: Session = Depends(get_db)):
     service = PromotionAgentService(db)
     return service.get_high_priority()
 
-@router.get("/statistics", response_model=PromotionStatisticResponse)
+@router.get("/statistics", response_model=PromotionStatisticResponse | None)
 def get_statistics(db: Session = Depends(get_db)):
     service = PromotionAgentService(db)
-    stat = service.get_statistics()
-    if not stat:
-        raise HTTPException(status_code=404, detail="No statistics found")
-    return stat
+    return service.get_statistics()
 
 @router.get("/product/{id}", response_model=List[PromotionCampaignResponse])
 def get_product_campaigns(id: int, db: Session = Depends(get_db)):

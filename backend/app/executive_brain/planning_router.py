@@ -7,8 +7,12 @@ import json
 import logging
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.models.eb_models import EBGoal, EBPlan
 
 from .classification import EnhancedGoalClassifier
 from .planner.planner2 import PlannerEngine
@@ -62,7 +66,7 @@ class PlanRequest(BaseModel):
     summary="Submit a goal and receive a full execution plan",
     status_code=201,
 )
-def create_plan(request: PlanRequest) -> Dict[str, Any]:
+def create_plan(request: PlanRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:
     """
     Pipeline:
     1. Classify goal (8-domain, business metadata)
@@ -107,6 +111,30 @@ def create_plan(request: PlanRequest) -> Dict[str, Any]:
     viz = _visualizer.to_json(plan_dict, graph_json)
     timeline = _visualizer.to_timeline(plan_dict)
     summary_text = _visualizer.to_summary(plan_dict)
+
+    db.add(EBPlan(
+        plan_id=plan.plan_id,
+        title=request.goal_text[:500],
+        total_tasks=len(plan_dict["tasks"]),
+        estimated_total_seconds=plan.estimated_total_seconds,
+        validation_passed=validation.passed,
+        validation_report_json=json.dumps(plan_dict["validation"]),
+        graph_json=json.dumps(graph_json),
+        goal=EBGoal(
+            goal_id=plan.goal_id,
+            goal_text=request.goal_text,
+            requested_by=request.requested_by[:100],
+            category=meta["category"],
+            priority=meta["priority"],
+            business_value=meta["business_value"],
+            urgency_hours=meta["urgency_hours"],
+            risk_level=meta["risk_level"],
+            expected_outcome=meta["expected_outcome"],
+            confidence=meta["confidence"],
+            tags=json.dumps(request.tags),
+        ),
+    ))
+    db.commit()
 
     # 8. Enqueue tasks
     _task_queue.enqueue_plan_tasks(plan_dict["tasks"])

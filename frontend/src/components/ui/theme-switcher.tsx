@@ -9,9 +9,7 @@ export function ThemeSwitcher() {
   const [open, setOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    initTheme();
-  }, [initTheme]);
+  useEffect(initTheme, [initTheme]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -33,7 +31,7 @@ export function ThemeSwitcher() {
 
   const options: { mode: ThemeMode; label: string; icon: React.ReactNode }[] = [
     { mode: 'light', label: 'Light', icon: <Sun size={14} className="text-amber-500" /> },
-    { mode: 'dark', label: 'Dark', icon: <Moon size={14} className="text-violet-400" /> },
+    { mode: 'dark', label: 'Dark', icon: <Moon size={14} className="text-[var(--primary-purple)]" /> },
     { mode: 'system', label: 'System', icon: <Laptop size={14} className="text-slate-400" /> },
   ];
 
@@ -44,9 +42,10 @@ export function ThemeSwitcher() {
         className="p-2 rounded-xl border border-[var(--border-app)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-all flex items-center justify-center cursor-pointer shadow-xs active:scale-95"
         title={`Current Theme: ${theme.toUpperCase()} (${resolvedTheme})`}
         aria-label="Toggle theme"
+        aria-expanded={open}
       >
         {resolvedTheme === 'dark' ? (
-          <Moon size={15} className="text-violet-400" />
+          <Moon size={15} className="text-[var(--primary-purple)]" />
         ) : (
           <Sun size={15} className="text-amber-500" />
         )}

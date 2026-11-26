@@ -36,6 +36,7 @@ from app.executive_brain.certification_router import router as executive_brain_c
 from app.routers.test_lab import router as test_lab_router
 from app.models import eb_models  # Register EB v2.0 tables
 import asyncio
+from contextlib import suppress
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from app.core.database import SessionLocal
 from app.agents.demand_agent.service import DemandAgentService
@@ -74,6 +75,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def prevent_api_caching(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith(f"{settings.API_V1_STR}/"):
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 # Include Routers
 app.include_router(auth.router, prefix=settings.API_V1_STR)
@@ -139,6 +148,35 @@ workspace.include_router(executive_brain_autonomous_router)
 
 # NeuroStackX v2.0 - Executive Brain Certification
 workspace.include_router(executive_brain_certification_router)
+
+if settings.ENABLE_WAREHOUSE_OS:
+    from app.warehouse_os.router import router as warehouse_os_router, run_simulator, telemetry
+
+    workspace.include_router(warehouse_os_router, prefix=settings.API_V1_STR)
+    app.add_api_websocket_route("/ws/telemetry", telemetry)
+    app.add_api_websocket_route(f"{settings.API_V1_STR}/ws/telemetry", telemetry)
+
+    @app.on_event("startup")
+    async def start_warehouse_os():
+        if settings.WAREHOUSE_OS_SEED_CATALOG and not settings.is_production:
+            from app.seed import seed_db
+
+            def seed_if_empty():
+                with SessionLocal() as db:
+                    empty = db.query(models.User).first() is None and db.query(models.Product).first() is None
+                if empty:
+                    seed_db()
+
+            await asyncio.to_thread(seed_if_empty)
+        app.state.warehouse_simulator = asyncio.create_task(run_simulator())
+
+    @app.on_event("shutdown")
+    async def stop_warehouse_os():
+        runner = getattr(app.state, "warehouse_simulator", None)
+        if runner:
+            runner.cancel()
+            with suppress(asyncio.CancelledError):
+                await runner
 
 # NeuroStackX Test Lab (NTL)
 if settings.ENABLE_DEMO_TOOLS:

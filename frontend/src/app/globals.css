@@ -1,25 +1,37 @@
 @import "tailwindcss";
+@import "./brand-effects.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
+    color-scheme: light;
+    --ns-bg: #090b11;
+    --ns-panel: #101520;
+    --ns-raised: #151c2a;
+    --ns-ink: #f2f5ff;
+    --ns-muted: #a5afc3;
+    --ns-line: #273044;
+    --ns-blue: #8297ff;
+    --ns-cyan: #91e5fd;
+    --ns-grid-line: #a0c6ff12;
+
     /* Base Color Tokens - Light Mode */
     --background: 220 33% 98%;
     --foreground: 222 47% 11%;
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
-    --primary: 255 76% 62%;
+    --primary: 227 62% 45%;
     --primary-foreground: 210 40% 98%;
     --secondary: 226 100% 97%;
     --secondary-foreground: 222 47% 11%;
     --muted: 215 16% 47%;
-    --muted-foreground: 215 20% 65%;
+    --muted-foreground: 217 22% 39%;
     --border: 214 32% 91%;
     --radius: 0.875rem;
 
     /* NeuroStackX Design System Tokens - Light Palette */
-    --bg-app: #F5F7FB;
+    --bg-app: #F3F6FD;
     --bg-card: #FFFFFF;
     --bg-card-hover: #FAFBFE;
     --bg-surface: #FFFFFF;
@@ -31,26 +43,27 @@
     --bg-dropdown: #FFFFFF;
     --bg-modal: #FFFFFF;
     --bg-hover: #F1F5F9;
-    --bg-active: #EEF2FF;
+    --bg-active: #E7EDFF;
     --bg-table-header: #F8FAFC;
     --bg-table-row-hover: #F8FAFC;
 
     --border-app: #E2E8F0;
     --border-subtle: #F1F5F9;
-    --border-focus: #7652E8;
+    --border-focus: #3655BD;
 
     --text-primary: #172033;
     --text-secondary: #475569;
     --text-muted: #5A677A;
     --text-placeholder: #64748B;
 
-    --primary-purple: #7652E8;
-    --primary-purple-hover: #633EDB;
-    --primary-purple-light: #EEF2FF;
-    --primary-purple-subtle: rgba(118, 82, 232, 0.05);
+    /* Existing module token names share the brand's blue accent. */
+    --primary-purple: #3655BD;
+    --primary-purple-hover: #2C4499;
+    --primary-purple-light: #E7EDFF;
+    --primary-purple-subtle: #3655bd12;
 
-    --btn-primary: #7652E8;
-    --btn-primary-hover: #633EDB;
+    --btn-primary: #3655BD;
+    --btn-primary-hover: #2C4499;
     --btn-success: #15803D;
     --btn-error: #DC2626;
     --btn-info: #2563EB;
@@ -76,58 +89,61 @@
     --chart-tooltip-bg: #FFFFFF;
     --chart-tooltip-border: #E2E8F0;
     --chart-tooltip-text: #172033;
+    --workspace-glow: #dce6ff;
+    --workspace-grid-line: #3655bd12;
 
     --shadow-soft: 0 4px 20px -2px rgba(15, 23, 42, 0.04), 0 2px 6px -1px rgba(15, 23, 42, 0.02);
     --shadow-elevated: 0 10px 30px -4px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.03);
   }
 
   .dark {
+    color-scheme: dark;
     /* Base Color Tokens - Dark Mode */
-    --background: 222 47% 11%;
-    --foreground: 210 40% 98%;
-    --card: 217 33% 17%;
-    --card-foreground: 210 40% 98%;
-    --primary: 255 92% 76%;
-    --primary-foreground: 222 47% 11%;
-    --secondary: 217 33% 22%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217 19% 27%;
+    --background: 225 31% 5%;
+    --foreground: 226 100% 97%;
+    --card: 221 33% 9%;
+    --card-foreground: 226 100% 97%;
+    --primary: 230 100% 75%;
+    --primary-foreground: 225 31% 5%;
+    --secondary: 220 33% 12%;
+    --secondary-foreground: 226 100% 97%;
+    --muted: 221 27% 21%;
     --muted-foreground: 215 20% 65%;
-    --border: 217 19% 27%;
+    --border: 221 27% 21%;
 
     /* NeuroStackX Design System Tokens - Dark Palette */
-    --bg-app: #111827;
-    --bg-card: #1F2937;
-    --bg-card-hover: #263344;
-    --bg-surface: #1F2937;
-    --bg-surface-elevated: #273449;
-    --bg-header: rgba(31, 41, 55, 0.85);
-    --bg-sidebar: rgba(26, 34, 48, 0.92);
-    --bg-input: #172033;
-    --bg-input-focus: #1E293B;
-    --bg-dropdown: #1F2937;
-    --bg-modal: #1F2937;
-    --bg-hover: #2D3748;
-    --bg-active: #2D3748;
-    --bg-table-header: #172033;
-    --bg-table-row-hover: #273449;
+    --bg-app: var(--ns-bg);
+    --bg-card: var(--ns-panel);
+    --bg-card-hover: var(--ns-raised);
+    --bg-surface: var(--ns-panel);
+    --bg-surface-elevated: var(--ns-raised);
+    --bg-header: #101520;
+    --bg-sidebar: #0c111b;
+    --bg-input: #0d1320;
+    --bg-input-focus: #151e31;
+    --bg-dropdown: #151c2a;
+    --bg-modal: #151c2a;
+    --bg-hover: #192438;
+    --bg-active: #1a2542;
+    --bg-table-header: #0d1320;
+    --bg-table-row-hover: #151e31;
 
-    --border-app: #374151;
-    --border-subtle: #2D3748;
-    --border-focus: #A78BFA;
+    --border-app: var(--ns-line);
+    --border-subtle: #1c2537;
+    --border-focus: var(--ns-cyan);
 
-    --text-primary: #F9FAFB;
-    --text-secondary: #B4C0D0;
-    --text-muted: #94A3B8;
-    --text-placeholder: #94A3B8;
+    --text-primary: var(--ns-ink);
+    --text-secondary: #c1cce0;
+    --text-muted: var(--ns-muted);
+    --text-placeholder: #9baac5;
 
-    --primary-purple: #A78BFA;
-    --primary-purple-hover: #C4B5FD;
-    --primary-purple-light: rgba(167, 139, 250, 0.15);
-    --primary-purple-subtle: rgba(167, 139, 250, 0.08);
+    --primary-purple: #a8b9fa;
+    --primary-purple-hover: var(--ns-cyan);
+    --primary-purple-light: #8297ff26;
+    --primary-purple-subtle: #8297ff1a;
 
-    --btn-primary: #7652E8;
-    --btn-primary-hover: #633EDB;
+    --btn-primary: #3655BD;
+    --btn-primary-hover: #2C4499;
     --btn-success: #15803D;
     --btn-error: #DC2626;
     --btn-info: #2563EB;
@@ -148,11 +164,13 @@
     --state-info-bg: rgba(96, 165, 250, 0.08);
     --state-info-border: rgba(96, 165, 250, 0.25);
 
-    --chart-grid: rgba(55, 65, 81, 0.6);
-    --chart-axis: #9CA3AF;
-    --chart-tooltip-bg: #1F2937;
-    --chart-tooltip-border: #374151;
-    --chart-tooltip-text: #F9FAFB;
+    --chart-grid: #33405b99;
+    --chart-axis: var(--ns-muted);
+    --chart-tooltip-bg: var(--ns-raised);
+    --chart-tooltip-border: var(--ns-line);
+    --chart-tooltip-text: var(--ns-ink);
+    --workspace-glow: #192746;
+    --workspace-grid-line: var(--ns-grid-line);
 
     --shadow-soft: 0 4px 20px -2px rgba(0, 0, 0, 0.35), 0 2px 6px -1px rgba(0, 0, 0, 0.2);
     --shadow-elevated: 0 10px 30px -4px rgba(0, 0, 0, 0.5), 0 4px 12px -2px rgba(0, 0, 0, 0.3);

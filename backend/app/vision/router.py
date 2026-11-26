@@ -1,4 +1,3 @@
-from pathlib import Path
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -16,12 +15,12 @@ from app.vision.schemas import (
     VisionCaptureRequest
 )
 from app.vision.service import vision_agent_service
+from app.vision.database_service import database_service
 from app.vision.audit_service import audit_service
 from typing import List
 
 router = APIRouter(prefix="/api/vision", tags=["Vision Intelligence"], dependencies=[Depends(get_current_user)])
 vision_operator = check_role(["admin", "manager"])
-capture_dir = Path(__file__).resolve().parent / "captures"
 
 @router.post("/train", dependencies=[Depends(check_role(["admin"]))])
 def train_model():
@@ -47,7 +46,7 @@ def stop_webcam():
 def single_frame_scan(db: Session = Depends(get_db)):
     res = vision_agent_service.single_frame_scan(db)
     if isinstance(res, dict) and "error" in res:
-        raise HTTPException(status_code=500, detail=res["error"])
+        raise HTTPException(status_code=res["status_code"], detail=res["error"])
     return res
 
 @router.post("/capture", response_model=ScanResponse, dependencies=[Depends(vision_operator)])
@@ -61,7 +60,7 @@ def capture_scan(req: VisionCaptureRequest, db: Session = Depends(get_db)):
 def get_capture(filename: str):
     if not re.fullmatch(r"capture_\d{8}_\d{6}_[a-f0-9]{6}\.jpg", filename):
         raise HTTPException(status_code=404, detail="Capture not found.")
-    capture = capture_dir / filename
+    capture = database_service.images_dir / filename
     if not capture.is_file() or capture.is_symlink():
         raise HTTPException(status_code=404, detail="Capture not found.")
     return FileResponse(capture, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})

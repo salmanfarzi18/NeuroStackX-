@@ -208,9 +208,9 @@ export default function ProcurementCenter() {
                     <td className="px-6 py-4 font-semibold text-[var(--text-primary)]">{p.product_name}</td>
                     <td className="px-6 py-4 text-[var(--text-secondary)]">{p.supplier_name}</td>
                     <td className="px-6 py-4 text-[var(--text-primary)] font-semibold font-mono">{p.quantity}</td>
-                    <td className="px-6 py-4 text-[var(--text-primary)] font-mono">${p.expected_cost.toFixed(2)}</td>
+                    <td className="px-6 py-4 text-[var(--text-primary)] font-mono">₹{p.expected_cost.toFixed(2)}</td>
                     <td className="px-6 py-4 text-[var(--state-success)] font-semibold font-mono">
-                      {p.expected_savings > 0 ? `$${p.expected_savings.toFixed(2)}` : '-'}
+                      {p.expected_savings > 0 ? `₹${p.expected_savings.toFixed(2)}` : '-'}
                     </td>
                     <td className="px-6 py-4 text-[var(--text-secondary)] font-mono">
                       {p.expected_delivery_date ? new Date(p.expected_delivery_date).toLocaleDateString() : 'Immediate'}

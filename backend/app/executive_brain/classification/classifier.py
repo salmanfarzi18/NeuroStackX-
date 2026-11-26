@@ -146,7 +146,7 @@ _BUSINESS_METADATA: Dict[str, Dict[str, Any]] = {
         "business_value": BusinessValue.HIGH,
         "urgency_hours": 4.0,
         "risk_level": RiskLevel.HIGH,
-        "expected_outcome": "Reduce expired product write-offs by 30%+ through targeted promotions and FIFO enforcement.",
+        "expected_outcome": "Reduce write-offs by separating expired stock, prioritizing the earliest sellable expiry dates, and reviewing eligible stock for markdowns.",
     },
     "transfer inventory": {
         "business_value": BusinessValue.MEDIUM,

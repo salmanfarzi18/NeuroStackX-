@@ -1,6 +1,6 @@
 fastapi
-uvicorn
-sqlalchemy
+uvicorn[standard]
+sqlalchemy[asyncio]
 pymysql
 cryptography
 python-jose[cryptography]
@@ -26,3 +26,9 @@ opencv-python
 pillow
 pyyaml
 websockets
+aiosqlite
+asyncpg
+psycopg[binary]>=3.2,<4
+redis
+paho-mqtt
+easyocr

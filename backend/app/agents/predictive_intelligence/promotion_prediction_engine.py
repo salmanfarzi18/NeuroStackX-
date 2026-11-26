@@ -41,7 +41,7 @@ class PromotionPredictionEngine:
 
                     # ROI calculation: (Revenue increase - promo cost) / promo cost
                     revenue_inc = (perf.revenue_after or 0.0) - (perf.revenue_before or 0.0)
-                    # Deterministic ROI: Marketing cost assumed at 10% of prior revenue + $50 fixed overhead
+                    # Deterministic ROI: Marketing cost assumed at 10% of prior revenue + INR 50 fixed overhead
                     promo_cost = ((perf.revenue_before or 0.0) * 0.10) + 50.0
                     calculated_roi = ((revenue_inc - promo_cost) / promo_cost) * 100.0 if promo_cost > 0 else 0.0
                     rois.append(max(0.0, calculated_roi))

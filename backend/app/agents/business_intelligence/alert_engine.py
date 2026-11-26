@@ -199,7 +199,7 @@ class AlertEngine:
                     "alert_type": "cash_flow_risk",
                     "severity": "Critical",
                     "title": "Expenses exceed revenue by 20%+",
-                    "message": f"Operating expenses (${expenses:,.2f}) significantly exceed revenue (${revenue:,.2f}).",
+                    "message": f"Operating expenses (INR {expenses:,.2f}) significantly exceed revenue (INR {revenue:,.2f}).",
                     "recommendation": "Review and reduce non-essential expenses. Focus on revenue-generating activities.",
                     "entity_type": "enterprise",
                 })
@@ -208,7 +208,7 @@ class AlertEngine:
                     "alert_type": "cash_flow_risk",
                     "severity": "Warning",
                     "title": "Negative cash flow detected",
-                    "message": f"Expenses (${expenses:,.2f}) exceed revenue (${revenue:,.2f}). Operating at a loss.",
+                    "message": f"Expenses (INR {expenses:,.2f}) exceed revenue (INR {revenue:,.2f}). Operating at a loss.",
                     "recommendation": "Implement cost reduction measures and accelerate revenue recovery.",
                     "entity_type": "enterprise",
                 })
@@ -236,7 +236,7 @@ class AlertEngine:
                     "alert_type": "high_procurement_cost",
                     "severity": "Critical",
                     "title": "Procurement cost is 70%+ of revenue",
-                    "message": f"Procurement expenses (${proc_cost:,.2f}) represent {proc_cost/revenue*100:.1f}% of revenue.",
+                    "message": f"Procurement expenses (INR {proc_cost:,.2f}) represent {proc_cost/revenue*100:.1f}% of revenue.",
                     "recommendation": "Negotiate better supplier terms and explore bulk purchasing opportunities.",
                     "entity_type": "enterprise",
                 })

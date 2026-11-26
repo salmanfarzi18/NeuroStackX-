@@ -42,7 +42,7 @@ PLAN_TEMPLATES: Dict[str, List[Dict[str, Any]]] = {
         },
         {
             "title": "Expiry & Batch Analysis",
-            "description": "Identify expiring batches and FIFO violations across all product lines.",
+            "description": "Identify expired and near-expiry batches. Check that eligible stock is picked in earliest-expiry order.",
             "effort": "medium",
             "mode": SEQ,
             "agent": "inventory",

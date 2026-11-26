@@ -23,7 +23,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className="dark" suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -32,14 +32,9 @@ export default function RootLayout({
                 try {
                   var stored = localStorage.getItem('neurostack_theme');
                   var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                  var theme = stored ? stored : 'system';
-                  if (theme === 'dark' || (theme === 'system' && prefersDark)) {
-                    document.documentElement.classList.add('dark');
-                    document.documentElement.style.colorScheme = 'dark';
-                  } else {
-                    document.documentElement.classList.remove('dark');
-                    document.documentElement.style.colorScheme = 'light';
-                  }
+                  document.documentElement.classList.toggle(
+                    'dark', stored === 'system' ? prefersDark : stored !== 'light'
+                  );
                 } catch (e) {}
               })();
             `,

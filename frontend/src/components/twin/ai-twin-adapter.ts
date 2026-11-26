@@ -574,7 +574,7 @@ export function adaptAIFindings(
           expiryDate: exp.expiry_date,
           daysRemaining: exp.days_remaining,
           riskScore: exp.risk_score,
-          estimatedLoss: exp.estimated_loss ? `$${exp.estimated_loss.toFixed(2)}` : undefined,
+          estimatedLoss: exp.estimated_loss ? `₹${exp.estimated_loss.toFixed(2)}` : undefined,
           actionRequired: exp.action_required,
         },
         timestamp: exp.created_at || new Date().toISOString(),

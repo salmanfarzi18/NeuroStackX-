@@ -36,9 +36,13 @@ class ReflectionEngine:
 
         # 1. Fetch Execution Data
         execution = db.query(EBExecution).filter(EBExecution.execution_id == execution_id).first()
-        if not execution:
-            logger.error(f"Execution {execution_id} not found.")
+        if not execution or execution.status != "completed":
+            logger.info("No completed execution found for reflection: %s", execution_id)
             return None
+
+        existing = db.query(EBReflection).filter_by(execution_id=execution_id).first()
+        if existing:
+            return existing.reflection_id
             
         try:
             execution_data = json.loads(execution.aggregated_results_json) if execution.aggregated_results_json else {}

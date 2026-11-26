@@ -24,9 +24,11 @@ import {
   ShoppingBag
 } from 'lucide-react';
 
+const SALES_PAGE_SIZE = 50;
+
 export default function SalesPage() {
   const user = useAuthStore((state) => state.user);
-  const isWritable = user && ['admin', 'manager', 'staff'].includes(user.role);
+  const isWritable = user && ['admin', 'manager'].includes(user.role);
   const { success, error: toastError } = useToast();
   const chartTheme = useChartTheme();
 
@@ -37,6 +39,7 @@ export default function SalesPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [ledgerPage, setLedgerPage] = useState(1);
 
   // Form states
   const [productId, setProductId] = useState('');
@@ -113,25 +116,15 @@ export default function SalesPage() {
   };
 
   const monthlyAggregates = sales.reduce((acc: any, curr: any) => {
-    const date = new Date(curr.sale_date);
-    const key = date.toLocaleString('default', { month: 'short' });
+    const key = curr.sale_date.slice(0, 7);
     acc[key] = (acc[key] || 0) + parseFloat(curr.total_price);
     return acc;
   }, {});
 
-  const barChartData = Object.keys(monthlyAggregates).map(key => ({
-    month: key,
+  const barChartData = Object.keys(monthlyAggregates).sort().map(key => ({
+    month: new Date(`${key}-01T00:00:00+05:30`).toLocaleDateString('en-IN', { month: 'short', year: '2-digit', timeZone: 'Asia/Kolkata' }),
     revenue: monthlyAggregates[key]
   }));
-
-  const defaultBarData = [
-    { month: 'Jan', revenue: 4000 },
-    { month: 'Feb', revenue: 5500 },
-    { month: 'Mar', revenue: 7200 },
-    { month: 'Apr', revenue: 6400 },
-    { month: 'May', revenue: 8500 },
-    { month: 'Jun', revenue: 9800 }
-  ];
 
   const salesByProduct = sales.reduce((acc: any, curr: any) => {
     const pid = curr.product_id;
@@ -152,19 +145,18 @@ export default function SalesPage() {
     .sort((a, b) => b.units - a.units)
     .slice(0, 3);
 
-  const defaultTopSelling = [
-    { name: 'Soft Drink Cans', category: 'Beverages', units: 280, revenue: 1400 },
-    { name: 'Rice Bag 5kg', category: 'Groceries', units: 140, revenue: 3500 },
-    { name: 'Premium Coffee Bag', category: 'Beverages', units: 95, revenue: 2375 }
-  ];
-
   const totalRevSum = sales.reduce((acc, curr) => acc + parseFloat(curr.total_price), 0);
+  const unitsSold = sales.reduce((total, sale) => total + sale.quantity, 0);
   const avgOrderVal = sales.length > 0 ? totalRevSum / sales.length : 0;
 
   const filteredSales = sales.filter(s => 
     s.product?.name.toLowerCase().includes(search.toLowerCase()) ||
     s.product?.sku.toLowerCase().includes(search.toLowerCase())
   );
+  const pageCount = Math.max(1, Math.ceil(filteredSales.length / SALES_PAGE_SIZE));
+  const currentPage = Math.min(ledgerPage, pageCount);
+  const startRow = (currentPage - 1) * SALES_PAGE_SIZE;
+  const visibleSales = filteredSales.slice(startRow, startRow + SALES_PAGE_SIZE);
 
   return (
     <div className="space-y-8 pb-12">
@@ -197,22 +189,19 @@ export default function SalesPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-5">
         <div className="glass-card p-5">
           <span className="text-[11px] text-[var(--text-secondary)] font-bold uppercase tracking-wider block">Total Aggregated Revenue</span>
-          <h4 className="text-2xl font-black text-[var(--text-primary)] mt-1.5 font-mono">${totalRevSum.toFixed(2)}</h4>
+          <h4 className="text-2xl font-black text-[var(--text-primary)] mt-1.5 font-mono">₹{totalRevSum.toFixed(2)}</h4>
         </div>
         <div className="glass-card p-5">
           <span className="text-[11px] text-[var(--text-secondary)] font-bold uppercase tracking-wider block">Average Transaction Value</span>
-          <h4 className="text-2xl font-black text-[var(--text-primary)] mt-1.5 font-mono">${avgOrderVal.toFixed(2)}</h4>
+          <h4 className="text-2xl font-black text-[var(--text-primary)] mt-1.5 font-mono">₹{avgOrderVal.toFixed(2)}</h4>
         </div>
         <div className="glass-card p-5">
           <span className="text-[11px] text-[var(--text-secondary)] font-bold uppercase tracking-wider block">Transaction Volumes</span>
-          <h4 className="text-2xl font-black text-[var(--text-primary)] mt-1.5 font-mono">{sales.length} Orders</h4>
+          <h4 className="text-2xl font-black text-[var(--text-primary)] mt-1.5 font-mono">{sales.length.toLocaleString('en-IN')} sales</h4>
         </div>
         <div className="glass-card p-5">
-          <span className="text-[11px] text-[var(--text-secondary)] font-bold uppercase tracking-wider block">Revenue Growth Index</span>
-          <h4 className="text-2xl font-black text-[var(--state-success)] mt-1.5 font-mono flex items-center gap-1.5">
-            <span>+12.4%</span>
-            <TrendingUp size={16} />
-          </h4>
+          <span className="text-[11px] text-[var(--text-secondary)] font-bold uppercase tracking-wider block">Units Sold</span>
+          <h4 className="text-2xl font-black text-[var(--state-success)] mt-1.5 font-mono">{unitsSold.toLocaleString('en-IN')}</h4>
         </div>
       </div>
 
@@ -227,7 +216,7 @@ export default function SalesPage() {
           </h3>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={barChartData.length > 0 ? barChartData : defaultBarData} margin={{ top: 10, right: 15, left: -10, bottom: 0 }}>
+              <BarChart data={barChartData} margin={{ top: 10, right: 15, left: -10, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.gridStroke} />
                 <XAxis dataKey="month" stroke={chartTheme.axisStroke} tick={{ fill: chartTheme.tickFill, fontSize: 11 }} tickLine={false} />
                 <YAxis stroke={chartTheme.axisStroke} tick={{ fill: chartTheme.tickFill, fontSize: 11 }} tickLine={false} />
@@ -251,7 +240,8 @@ export default function SalesPage() {
             </h3>
 
             <div className="space-y-3">
-              {(topSelling.length > 0 ? topSelling : defaultTopSelling).map((item, idx) => (
+              {topSelling.length === 0 && <p className="text-xs text-[var(--text-secondary)]">No sales recorded.</p>}
+              {topSelling.map((item, idx) => (
                 <div key={idx} className="flex justify-between items-center p-3.5 bg-[var(--bg-surface-elevated)] border border-[var(--border-app)] rounded-xl">
                   <div>
                     <span className="text-xs font-bold text-[var(--text-primary)] block">{item.name}</span>
@@ -259,7 +249,7 @@ export default function SalesPage() {
                   </div>
                   <div className="text-right">
                     <span className="text-xs font-mono font-bold text-[var(--state-success)] block">+{item.units} sold</span>
-                    <span className="text-[10px] text-[var(--text-secondary)] font-semibold block mt-0.5">${item.revenue.toFixed(0)} Rev</span>
+                    <span className="text-[10px] text-[var(--text-secondary)] font-semibold block mt-0.5">₹{item.revenue.toFixed(0)} Rev</span>
                   </div>
                 </div>
               ))}
@@ -283,10 +273,13 @@ export default function SalesPage() {
               className="w-full h-9 pl-9 pr-4 bg-[var(--bg-input)] border border-[var(--border-app)] rounded-xl text-xs text-[var(--text-primary)] placeholder:text-[var(--text-placeholder)] focus:outline-none focus:border-[var(--border-focus)]"
               placeholder="Search by Product Name..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setLedgerPage(1);
+              }}
             />
           </div>
-          <span className="text-[11px] text-[var(--text-muted)] font-bold uppercase tracking-wider">Audited Records Only</span>
+          <span className="text-[11px] text-[var(--text-muted)] font-bold uppercase tracking-wider">Sales records</span>
         </div>
 
         {loading ? (
@@ -309,14 +302,14 @@ export default function SalesPage() {
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)] bg-[var(--bg-card)]">
                 {filteredSales.length > 0 ? (
-                  filteredSales.map((sale) => (
+                  visibleSales.map((sale) => (
                     <tr key={sale.id} className="hover:bg-[var(--bg-table-row-hover)] transition-colors">
                       <td className="py-3.5 px-4 font-mono text-[var(--primary-purple)] font-semibold">#TRN-{1000 + sale.id}</td>
                       <td className="py-3.5 px-4 font-semibold text-[var(--text-primary)]">{sale.product?.name}</td>
                       <td className="py-3.5 px-4 font-mono text-[var(--text-secondary)]">{sale.product?.sku}</td>
                       <td className="py-3.5 px-4 text-right font-semibold font-mono text-[var(--text-primary)]">{sale.quantity}</td>
-                      <td className="py-3.5 px-4 text-right font-mono text-[var(--text-secondary)]">${parseFloat(sale.unit_price).toFixed(2)}</td>
-                      <td className="py-3.5 px-4 text-right font-semibold font-mono text-[var(--state-success)]">${parseFloat(sale.total_price).toFixed(2)}</td>
+                      <td className="py-3.5 px-4 text-right font-mono text-[var(--text-secondary)]">₹{parseFloat(sale.unit_price).toFixed(2)}</td>
+                      <td className="py-3.5 px-4 text-right font-semibold font-mono text-[var(--state-success)]">₹{parseFloat(sale.total_price).toFixed(2)}</td>
                       <td className="py-3.5 px-4 text-right text-[var(--text-secondary)]">
                         <div className="flex items-center justify-end gap-1.5">
                           <Calendar size={12} className="text-[var(--text-muted)]" />
@@ -333,6 +326,15 @@ export default function SalesPage() {
               </tbody>
             </table>
           </div>
+        )}
+        {!loading && pageCount > 1 && (
+          <nav aria-label="Sales ledger pages" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span>{startRow + 1}–{startRow + visibleSales.length} of {filteredSales.length.toLocaleString('en-IN')} sales</span>
+            <div className="flex gap-2">
+              <button type="button" disabled={currentPage === 1} onClick={() => setLedgerPage(currentPage - 1)} className="rounded-lg border border-[var(--border-app)] px-3 py-2 disabled:opacity-40">Previous</button>
+              <button type="button" disabled={currentPage === pageCount} onClick={() => setLedgerPage(currentPage + 1)} className="rounded-lg border border-[var(--border-app)] px-3 py-2 disabled:opacity-40">Next</button>
+            </div>
+          </nav>
         )}
       </div>
 
@@ -397,7 +399,7 @@ export default function SalesPage() {
               <div className="bg-[var(--bg-surface-elevated)] p-3 rounded-xl border border-[var(--border-app)] text-[11px] text-[var(--text-secondary)] space-y-1">
                 <div className="flex justify-between">
                   <span>Unit Catalog Price:</span>
-                  <span className="font-semibold text-[var(--text-primary)] font-mono">${getSelectedProductPrice().toFixed(2)}</span>
+                  <span className="font-semibold text-[var(--text-primary)] font-mono">₹{getSelectedProductPrice().toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Inventory Available:</span>

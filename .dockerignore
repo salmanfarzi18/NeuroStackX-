@@ -1,0 +1,13 @@
+.git
+**/.env
+**/.env.*
+frontend
+**/__pycache__
+**/.venv
+**/.warehouse-models
+**/.ultralytics
+**/*.db
+**/*.db-*
+backend/app/vision/captures
+backend/reports
+docs

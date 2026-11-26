@@ -8,35 +8,35 @@ export function useChartTheme() {
 
   return {
     isDark,
-    gridStroke: isDark ? 'rgba(55, 65, 81, 0.55)' : 'rgba(226, 232, 240, 0.8)',
-    axisStroke: isDark ? '#9CA3AF' : '#64748B',
-    tickFill: isDark ? '#9CA3AF' : '#64748B',
+    gridStroke: 'var(--chart-grid)',
+    axisStroke: 'var(--chart-axis)',
+    tickFill: 'var(--chart-axis)',
     tooltipStyle: {
-      backgroundColor: isDark ? '#1F2937' : '#FFFFFF',
-      borderColor: isDark ? '#374151' : '#E2E8F0',
+      backgroundColor: 'var(--chart-tooltip-bg)',
+      borderColor: 'var(--chart-tooltip-border)',
       borderRadius: '10px',
-      color: isDark ? '#F9FAFB' : '#172033',
+      color: 'var(--chart-tooltip-text)',
       fontSize: '12px',
       boxShadow: isDark
         ? '0 10px 25px -5px rgba(0, 0, 0, 0.5)'
         : '0 10px 25px -5px rgba(15, 23, 42, 0.1)',
     },
     tooltipItemStyle: {
-      color: isDark ? '#F9FAFB' : '#172033',
+      color: 'var(--chart-tooltip-text)',
     },
     tooltipLabelStyle: {
-      color: isDark ? '#B4C0D0' : '#475569',
+      color: 'var(--text-secondary)',
       fontWeight: 600,
       marginBottom: '2px',
     },
     legendStyle: {
       fontSize: '11px',
-      color: isDark ? '#B4C0D0' : '#475569',
+      color: 'var(--text-secondary)',
     },
-    pieCellStroke: isDark ? '#1F2937' : '#FFFFFF',
+    pieCellStroke: 'var(--bg-card)',
     colors: isDark
-      ? ['#A78BFA', '#38BDF8', '#F472B6', '#FBBF24', '#60A5FA', '#4ADE80']
-      : ['#7652E8', '#0369A1', '#BE185D', '#B45309', '#2563EB', '#15803D'],
+      ? ['#a8b9fa', '#91e5fd', '#f472b6', '#fbbf24', '#60a5fa', '#4ade80']
+      : ['#3655bd', '#0e7490', '#be185d', '#b45309', '#2563eb', '#15803d'],
   };
 }
 

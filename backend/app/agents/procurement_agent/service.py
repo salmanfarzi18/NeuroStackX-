@@ -77,7 +77,7 @@ class ProcurementAgentService:
             expected_delivery_date = datetime.utcnow() + timedelta(days=delivery_days)
 
             explanation = (
-                f"Supplier {supplier_name} selected to minimize cost (expected savings: ${expected_savings:.2f}). "
+                f"Supplier {supplier_name} selected to minimize cost (expected savings: INR {expected_savings:.2f}). "
                 f"Quantity {quantity} chosen based on inventory replenishment needs. "
                 f"Risk level is {highest_risk}, so delivery is estimated in {delivery_days} days. "
                 f"Executive Agent priority: {decision.priority}."

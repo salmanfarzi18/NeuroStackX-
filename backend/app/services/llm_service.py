@@ -12,19 +12,38 @@ class LLMService:
     def __init__(self, db: Session):
         self.db = db
         self.api_key = os.getenv("OPENAI_API_KEY")
-        self.model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+        self.local_model = os.getenv("NEUROSTACK_LOCAL_MODEL", "").strip()
         self.provider = self._get_provider()
+        self.model = self.local_model if self.provider == "LOCAL" else os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 
     def _get_provider(self) -> str:
         setting = self.db.query(PlatformSetting).filter(PlatformSetting.setting_key == "ai_provider").first()
-        if setting and setting.setting_value.upper() == "OPENAI" and self.api_key:
+        choice = setting.setting_value.upper() if setting else "LOCAL"
+        if choice == "OPENAI" and self.api_key:
             return "OPENAI"
+        if choice == "LOCAL" and self.local_model:
+            return "LOCAL"
         return "unavailable"
 
     def client(self):
-        from openai import OpenAI
+        from openai import DefaultHttpxClient, OpenAI
 
+        if self.provider == "LOCAL":
+            return OpenAI(
+                base_url="http://127.0.0.1:8013/v1",
+                api_key="local-runtime",
+                http_client=DefaultHttpxClient(trust_env=False),
+                timeout=35,
+                max_retries=0,
+            )
         return OpenAI(api_key=self.api_key, timeout=20, max_retries=0)
+
+    def local_chat(self, messages: list[dict]) -> str | None:
+        with self.client() as client:
+            response = client.chat.completions.create(
+                model=self.model, messages=messages, max_tokens=180, temperature=0,
+            )
+        return response.choices[0].message.content
 
     @staticmethod
     def unavailable() -> dict:

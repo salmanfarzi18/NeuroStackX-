@@ -2,9 +2,11 @@
 Execution Router - Sprint 3
 REST API endpoints for the Safe Execution Engine.
 """
-from fastapi import APIRouter, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException
 from typing import Any, Dict, List
-import uuid
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.core.database import get_db
 
 from .execution_engine.engine import ExecutionEngine
 from .execution_context.context import ContextStore
@@ -45,7 +47,7 @@ async def execute_plan(plan_dict: Dict[str, Any]) -> Dict[str, Any]:
     "/execute/{goal_id}",
     summary="Execute the plan associated with a goal ID",
 )
-async def execute_goal(goal_id: str) -> Dict[str, Any]:
+async def execute_goal(goal_id: str, db: Session = Depends(get_db)) -> Dict[str, Any]:
     """Finds the plan for a goal and starts safe execution."""
     goal_meta = _goal_store.get(goal_id)
     if not goal_meta:
@@ -56,9 +58,13 @@ async def execute_goal(goal_id: str) -> Dict[str, Any]:
     
     if not plan_dict:
         raise HTTPException(status_code=404, detail="Plan not found for this goal")
-        
+    if not plan_dict["validation"]["passed"]:
+        raise HTTPException(status_code=409, detail="This plan must pass validation before simulation.")
+
     context_id = f"ctx_{plan_id}" 
-    execution_id = await _engine.execute_plan(plan_dict, context_id)
+    execution_id = await _engine.execute_plan(
+        plan_dict, context_id, execution_sessions=sessionmaker(bind=db.get_bind()),
+    )
     return {
         "execution_id": execution_id,
         "goal_id": goal_id,

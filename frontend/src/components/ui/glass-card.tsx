@@ -12,7 +12,7 @@ const variantStyles: Record<string, string> = {
   interactive: "border-[var(--border-app)] bg-[var(--bg-card)] hover:border-[var(--primary-purple)] hover:shadow-md hover:-translate-y-0.5 cursor-pointer",
   warning: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:border-amber-500/50",
   critical: "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-400 hover:border-rose-500/50",
-  ai: "border-purple-500/30 bg-[var(--primary-purple-subtle)] hover:border-[var(--primary-purple)]",
+  ai: "border-[var(--primary-purple)]/30 bg-[var(--primary-purple-subtle)] hover:border-[var(--primary-purple)]",
 };
 
 const elevationStyles: Record<number, string> = {

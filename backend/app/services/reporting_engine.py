@@ -1,9 +1,12 @@
 import os
+from pathlib import Path
 import pandas as pd
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4
 from sqlalchemy.orm import Session
-from app.models.models import GeneratedReport, Product, ExecutiveDecision, InventoryRecommendation
+from sqlalchemy import func
+from app.core.config import settings
+from app.models.models import Expense, GeneratedReport, Product, ExecutiveDecision, Inventory, InventoryRecommendation, Sale
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
@@ -12,12 +15,12 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 class ReportingEngine:
     def __init__(self, db: Session):
         self.db = db
-        # Save in c:\project\Multi-Agent AI-Powered Warehouse\backend\reports
-        self.reports_dir = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-            "reports"
-        )
+        self.reports_dir = str((settings.DATA_DIR or Path(__file__).resolve().parents[2]) / "reports")
         os.makedirs(self.reports_dir, exist_ok=True)
+
+    def stock_totals(self):
+        return dict(self.db.query(Inventory.product_id, func.sum(Inventory.quantity_on_hand))
+                    .group_by(Inventory.product_id).all())
 
     def generate_executive_summary_json(self) -> dict:
         """
@@ -26,8 +29,9 @@ class ReportingEngine:
         products = self.db.query(Product).all()
         decisions = self.db.query(ExecutiveDecision).all()
         
-        total_value = sum(((p.inventory.quantity_on_hand if p.inventory else 0) * p.price) for p in products)
-        stockout_risk_count = sum(1 for p in products if (p.inventory.quantity_on_hand if p.inventory else 0) <= 15)
+        stock = self.stock_totals()
+        total_value = sum(stock.get(p.id, 0) * p.price for p in products)
+        stockout_risk_count = sum(1 for p in products if stock.get(p.id, 0) <= 15)
         pending_reorders = sum(1 for d in decisions if d.decision_type == "procure" and d.status == "Pending")
         approved_reorders = sum(1 for d in decisions if d.decision_type == "procure" and d.status == "Approved")
         
@@ -42,16 +46,73 @@ class ReportingEngine:
             "overall_status": "Healthy" if stockout_risk_count < 3 else "Attention Required"
         }
 
-    def generate_report_file(self, report_type: str, file_format: str, generated_by: str = "System") -> GeneratedReport:
+    def generate_report_file(
+        self, report_type: str, file_format: str, generated_by: str = "System",
+        *, start_date: date | None = None, end_date: date | None = None,
+    ) -> GeneratedReport:
         """
         Generates a file report (CSV, EXCEL, or PDF) for the warehouse state,
         stores the file in the reports directory, and records metadata in the database.
         """
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
         report_name = f"{report_type}_Report_{timestamp}_{uuid4().hex[:12]}"
-        
-        # Gather data from database
+
+        if report_type == "Financial":
+            if start_date is None or end_date is None:
+                raise ValueError("Select the financial report dates.")
+            df = self._financial_totals(start_date, end_date)
+        else:
+            df = self._inventory_data(file_format)
+
+        file_ext = "xlsx" if file_format.upper() == "EXCEL" else file_format.lower()
+        file_path = os.path.join(self.reports_dir, f"{report_name}.{file_ext}")
+        report = GeneratedReport(
+            report_type=report_type, report_name=report_name, generated_by=generated_by,
+            file_path=file_path, status="Completed",
+        )
+        try:
+            if file_format.upper() == "CSV":
+                df.to_csv(file_path, index=False)
+            elif file_format.upper() == "EXCEL":
+                df.to_excel(file_path, index=False, engine="openpyxl")
+            elif file_format.upper() == "PDF":
+                self._generate_pdf(file_path, report_type, df)
+            elif file_format.upper() == "HTML":
+                df.to_html(file_path, index=False, classes='table table-striped', border=0)
+            else:
+                raise ValueError(f"Unsupported report format: {file_format}")
+            self.db.add(report)
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            if os.path.isfile(file_path):
+                os.remove(file_path)
+            raise
+        self.db.refresh(report)
+        return report
+
+    def _financial_totals(self, start_date: date, end_date: date) -> pd.DataFrame:
+        start = datetime.combine(start_date, datetime.min.time())
+        end = datetime.combine(end_date + timedelta(days=1), datetime.min.time())
+        sales_count, sales = self.db.query(func.count(Sale.id), func.coalesce(func.sum(Sale.total_price), 0)).filter(
+            Sale.sale_date >= start, Sale.sale_date < end,
+        ).one()
+        expense_count, expenses = self.db.query(func.count(Expense.id), func.coalesce(func.sum(Expense.amount), 0)).filter(
+            Expense.expense_date >= start, Expense.expense_date < end,
+        ).one()
+        return pd.DataFrame([
+            ("Start date (UTC)", start_date.isoformat()),
+            ("End date (UTC, inclusive)", end_date.isoformat()),
+            ("Recorded sales (INR)", f"{sales:.2f}"),
+            ("Recorded expenses (INR)", f"{expenses:.2f}"),
+            ("Sales less recorded expenses (INR)", f"{sales - expenses:.2f}"),
+            ("Sales records", str(sales_count)),
+            ("Expense records", str(expense_count)),
+        ], columns=["Metric", "Value"])
+
+    def _inventory_data(self, file_format: str) -> pd.DataFrame:
         products = self.db.query(Product).all()
+        stock = self.stock_totals()
         data = []
         for p in products:
             inv_rec = self.db.query(InventoryRecommendation).filter(
@@ -62,48 +123,20 @@ class ReportingEngine:
                 "SKU": p.sku,
                 "Product Name": p.name,
                 "Category": p.category,
-                "Unit Price ($)": p.price,
-                "Current Stock": p.inventory.quantity_on_hand if p.inventory else 0,
+                "Unit Price (INR)": p.price,
+                "Current Stock": stock.get(p.id, 0),
                 "Safety Stock Buffer": inv_rec.safety_stock if inv_rec else 0,
                 "Recommended Quantity": inv_rec.recommended_order_quantity if inv_rec else 0
             })
             
-        fields = ["SKU", "Product Name", "Category", "Unit Price ($)", "Current Stock", "Safety Stock Buffer", "Recommended Quantity"]
+        fields = ["SKU", "Product Name", "Category", "Unit Price (INR)", "Current Stock", "Safety Stock Buffer", "Recommended Quantity"]
         df = pd.DataFrame(data, columns=fields)
         if file_format.upper() in {"CSV", "EXCEL"}:
             for field in fields[:3]:
                 df[field] = df[field].map(
                     lambda value: "'" + value if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")) else value
                 )
-        file_ext = file_format.lower()
-        if file_ext == "excel":
-            file_ext = "xlsx"
-            
-        file_name = f"{report_name}.{file_ext}"
-        file_path = os.path.join(self.reports_dir, file_name)
-
-        if file_format.upper() == "CSV":
-            df.to_csv(file_path, index=False)
-        elif file_format.upper() == "EXCEL":
-            df.to_excel(file_path, index=False, engine="openpyxl")
-        elif file_format.upper() == "PDF":
-            self._generate_pdf(file_path, report_type, df)
-        elif file_format.upper() == "HTML":
-            df.to_html(file_path, index=False, classes='table table-striped', border=0)
-        else:
-            raise ValueError(f"Unsupported report format: {file_format}")
-
-        report = GeneratedReport(
-            report_type=report_type,
-            report_name=report_name,
-            generated_by=generated_by,
-            file_path=file_path,
-            status="Completed"
-        )
-        self.db.add(report)
-        self.db.commit()
-        self.db.refresh(report)
-        return report
+        return df
 
     def _generate_pdf(self, file_path: str, title: str, df: pd.DataFrame):
         doc = SimpleDocTemplate(
@@ -137,16 +170,18 @@ class ReportingEngine:
         story.append(Spacer(1, 10))
         
         # Add summary table or statistics
-        total_items = len(df)
-        total_stock = int(df["Current Stock"].sum())
-        
-        summary_text = f"This report covers {total_items} registered warehouse items with {total_stock} on-hand units."
+        if title == "Financial":
+            summary_text = "Recorded sales and expenses for the selected date range. Sales less expenses excludes any costs beyond the recorded expenses."
+            pdf_df = df
+        else:
+            total_stock = int(df["Current Stock"].sum())
+            summary_text = f"This report covers {len(df)} registered warehouse items with {total_stock} on-hand units."
+            pdf_df = df[["SKU", "Product Name", "Category", "Unit Price (INR)", "Current Stock"]]
         story.append(Paragraph(summary_text, styles['Normal']))
         story.append(Spacer(1, 15))
         
         # Add table
         # Shorten table columns to fit letter page width safely
-        pdf_df = df[["SKU", "Product Name", "Category", "Unit Price ($)", "Current Stock"]]
         
         table_data = [list(pdf_df.columns)]
         for _, row in pdf_df.iterrows():

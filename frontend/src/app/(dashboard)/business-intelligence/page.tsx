@@ -201,12 +201,12 @@ export default function BusinessIntelligencePage() {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartTheme.gridStroke} />
                 <XAxis dataKey="month" axisLine={false} tickLine={false} stroke={chartTheme.axisStroke} tick={{fill: chartTheme.tickFill, fontSize: 11}} />
-                <YAxis axisLine={false} tickLine={false} stroke={chartTheme.axisStroke} tick={{fill: chartTheme.tickFill, fontSize: 11}} tickFormatter={(value) => `$${value/1000}k`} />
+                <YAxis axisLine={false} tickLine={false} stroke={chartTheme.axisStroke} tick={{fill: chartTheme.tickFill, fontSize: 11}} tickFormatter={(value) => `₹${value/1000}k`} />
                 <RechartsTooltip 
                   contentStyle={chartTheme.tooltipStyle}
                   itemStyle={chartTheme.tooltipItemStyle}
                   labelStyle={chartTheme.tooltipLabelStyle}
-                  formatter={(value: any) => [`$${(value || 0).toLocaleString()}`, '']}
+                  formatter={(value: any) => [`₹${(value || 0).toLocaleString()}`, '']}
                 />
                 <Area type="monotone" dataKey="revenue" name="Revenue" stroke={chartTheme.colors[0]} strokeWidth={2.5} fillOpacity={1} fill="url(#colorRevenue)" />
                 <Area type="monotone" dataKey="profit" name="Net Profit" stroke="#10b981" strokeWidth={2.5} fillOpacity={1} fill="url(#colorProfit)" />

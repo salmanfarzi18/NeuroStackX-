@@ -1,337 +1,313 @@
-import sys
-import os
-from datetime import datetime, timedelta
+"""Seed a fresh, fictional Indian quick-commerce warehouse for local use."""
+
+import argparse
+import json
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
-import random
+from random import Random
 
-# Adjust path to import app modules correctly
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from sqlalchemy import func
+from sqlalchemy.orm import Session
 
-from app.core.database import SessionLocal, engine, Base
+from app.core.config import settings
+from app.core.database import Base, SessionLocal, engine, is_sqlite
 from app.core.security import get_password_hash
-from app.models import models
+from app.models import models as m
+from app.quick_commerce_catalog import CATALOG, RACKS, STORES, SUPPLIERS, CatalogItem
 
-def seed_db():
-    from app.core.config import settings
-    if settings.is_production:
-        raise RuntimeError("The development seed cannot run in production.")
-    print("Initializing database schema...")
+IST = timezone(timedelta(hours=5, minutes=30))
+HISTORY_DAYS = 168
+FORECAST_DAYS = 14
+
+
+def utc_clock(day: date, hour: int = 0, minute: int = 0) -> datetime:
+    return datetime(day.year, day.month, day.day, hour, minute, tzinfo=IST).astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def barcode_for(index: int) -> str:
+    digits = f"20{index:010d}"
+    checksum = (-sum(int(digit) * (3 if i % 2 else 1) for i, digit in enumerate(digits))) % 10
+    return f"{digits}{checksum}"
+
+
+def seed_network(db: Session) -> tuple[list[m.Warehouse], dict[str, m.WarehouseRack]]:
+    network = m.WarehouseNetwork(
+        network_name="NeuroStack Chennai Quick Commerce",
+        description="Fictional development dataset for three Chennai dark stores.",
+    )
+    db.add(network)
+    db.flush()
+    stores = [m.Warehouse(network_id=network.id, name=name, location=location, latitude=lat, longitude=lon)
+              for name, location, lat, lon in STORES]
+    db.add_all(stores)
+    db.flush()
+    racks = {}
+    for code, (store_index, zone, capacity) in RACKS.items():
+        racks[code] = m.WarehouseRack(rack_code=code, rack_name=f"{stores[store_index].name} · {code}",
+                                     warehouse_id=stores[store_index].id, zone=zone, capacity=capacity)
+    db.add_all(racks.values())
+    db.flush()
+    return stores, racks
+
+
+def seed_catalog(db: Session, today: datetime, racks: dict[str, m.WarehouseRack]):
+    suppliers = {
+        key: m.Supplier(name=name, address=address, contact_name="Demo operations desk",
+                        email=f"{key}.dispatch@neurostack.example")
+        for key, (name, address) in SUPPLIERS.items()
+    }
+    db.add_all(suppliers.values())
+    db.flush()
+    products = {}
+    batch_index = {}
+    for i, item in enumerate(CATALOG, 1):
+        supplier = suppliers[item.supplier]
+        rack = racks[item.rack]
+        product = m.Product(
+            name=item.name, sku=item.sku, category=item.category, price=Decimal(item.price),
+            rack_location=rack.rack_code, supplier_id=supplier.id,
+            description=f"Demo retail pack stocked at {rack.rack_name}. Values in INR.",
+        )
+        db.add(product)
+        db.flush()
+        products[item.sku] = product
+        db.add(m.Inventory(
+            product_id=product.id, warehouse_id=rack.warehouse_id, quantity_on_hand=item.stock,
+            reserved_quantity=item.reserved, reorder_point=item.reorder_point,
+        ))
+        batches = []
+        if item.next_expiry is not None:
+            batches.append((item.next_expiry_units, item.next_expiry))
+        regular = item.stock - item.next_expiry_units
+        if regular:
+            batches.append((regular, item.expiry_days))
+        for suffix, (quantity, expiry_days) in enumerate(batches, 1):
+            expiry = today + timedelta(days=expiry_days)
+            manufactured = expiry - timedelta(days=max(item.expiry_days + 3, 7))
+            received = max(manufactured, min(today - timedelta(days=1), expiry - timedelta(days=1)))
+            status = "EXPIRED" if expiry_days < 0 else "CRITICAL" if expiry_days <= 2 else "EXPIRING_SOON" if expiry_days <= 7 else "ACTIVE"
+            batch = m.ProductBatch(
+                product_id=product.id, supplier_id=supplier.id, barcode=barcode_for(i),
+                batch_number=f"CHN-{item.sku}-{today:%y%m%d}-{suffix}", quantity=quantity,
+                remaining_quantity=quantity, manufacturing_date=manufactured,
+                received_date=received, expiry_date=expiry, status=status,
+            )
+            db.add(batch)
+            db.flush()
+            batch_index.setdefault(item.sku, []).append(batch)
+            db.add(m.RackProduct(rack_id=rack.id, product_id=product.id, batch_id=batch.id, quantity=quantity))
+            db.add(m.InventoryRegistrationLog(
+                product_id=product.id, batch_id=batch.id, action="CREATE_BATCH", quantity=quantity,
+                performed_by="staff", timestamp=received,
+            ))
+            if expiry_days <= 7:
+                expired = expiry_days < 0
+                urgent = expiry_days <= 2
+                db.add(m.ExpiryAssessment(
+                    batch_id=batch.id, product_id=product.id, batch_number=batch.batch_number,
+                    expiry_date=expiry, remaining_quantity=quantity, days_remaining=expiry_days,
+                    risk_score=99.0 if expired else 87.0 if urgent else 64.0,
+                    risk_level="EXPIRED" if expired else "CRITICAL" if urgent else "HIGH",
+                    priority_level="Critical" if urgent else "High", estimated_loss=float(product.price * quantity),
+                    estimated_recovery_value=0 if expired else float(product.price * quantity) * 0.75,
+                    recommendation="Quarantine and verify the expired batch." if expired else "Pick earliest eligible expiry first.",
+                    action_required="QUARANTINE" if expired else "FEFO_REVIEW",
+                ))
+        rack.current_utilization = (rack.current_utilization or 0) + item.stock
+
+    per_zone = {}
+    for rack in racks.values():
+        count = rack.current_utilization or 0
+        rack.utilization_percentage = round(count * 100 / rack.capacity, 1)
+        rack.status = "OVERLOADED" if count > rack.capacity else "WARNING" if rack.utilization_percentage >= 85 else "HEALTHY"
+        rack.health_score = 65 if rack.status == "OVERLOADED" else 85 if rack.status == "WARNING" else 100
+        per_zone.setdefault((rack.warehouse_id, rack.zone), []).append(rack)
+    for (warehouse_id, kind), zone_racks in per_zone.items():
+        capacity = sum(rack.capacity for rack in zone_racks)
+        stock = sum(rack.current_utilization for rack in zone_racks)
+        store_name = zone_racks[0].rack_name.split(" · ")[0]
+        db.add(m.WarehouseZone(
+            zone_name=f"{store_name} · {kind.replace('_', ' ').title()}", zone_type=kind,
+            warehouse_id=warehouse_id, capacity=capacity, utilization=stock,
+            utilization_percentage=round(stock * 100 / capacity, 1),
+            health_score=min(rack.health_score for rack in zone_racks),
+        ))
+    return products, batch_index
+
+
+def demand_for(item: CatalogItem, day: date) -> int:
+    return item.daily_sales + (max(1, item.daily_sales // 4) if day.weekday() >= 5 else 0)
+
+
+def seed_sales_and_forecasts(db: Session, products: dict[str, m.Product], as_of: date, today: datetime):
+    random = Random(20261126)
+    for i in range(HISTORY_DAYS, 0, -1):
+        day = as_of - timedelta(days=i)
+        for item in CATALOG:
+            product = products[item.sku]
+            daily = max(1, demand_for(item, day) + random.randint(-2, 3))
+            for hour, sold in ((10, daily // 3), (19, daily - daily // 3)):
+                if sold:
+                    at = utc_clock(day, hour, random.randrange(60))
+                    db.add(m.Sale(product_id=product.id, quantity=sold, unit_price=product.price,
+                                  total_price=product.price * sold, sale_date=at, created_at=at))
+    for item in CATALOG:
+        product = products[item.sku]
+        for offset in range(FORECAST_DAYS):
+            target = today + timedelta(days=offset)
+            db.add(m.Forecast(
+                product_id=product.id, forecast_date=target, forecasted_quantity=demand_for(item, target.date()),
+                agent_id="demand_agent", confidence_score=0.81, created_at=today - timedelta(hours=1),
+            ))
+
+    # Book only completed dates in the same period as the recorded sales.
+    recurring = (
+        (1, "rent", 134000, "Combined leases for three Chennai dark stores"),
+        (5, "labor", 187000, "Picking, packing, dispatch, and receiving payroll"),
+        (8, "utilities", 32400, "Power, water, and refrigeration"),
+        (12, "procurement", 142500, "First replenishment cycle"),
+        (19, "procurement", 158000, "Second replenishment cycle"),
+        (22, "packaging", 24950, "Paper bags, labels, liners, and insulated packaging"),
+        (26, "logistics", 72600, "Contract delivery and inter-store transport"),
+    )
+    earliest = as_of - timedelta(days=HISTORY_DAYS)
+    for offset in range(7):
+        index = as_of.year * 12 + as_of.month - 1 - offset
+        year, month = divmod(index, 12)
+        for day, category, amount, description in recurring:
+            booked = date(year, month + 1, day)
+            if earliest <= booked < as_of:
+                db.add(m.Expense(category=category, amount=Decimal(amount), expense_date=utc_clock(booked, 12),
+                                 description=f"Demo · {description}"))
+
+
+def seed_workflows(db: Session, products, batches, stores, racks, today: datetime):
+    for sku, quantity, cost, priority in (
+        ("DAI-MILK-500", 72, 23, "Critical"), ("DAI-EGGS-6", 48, 41, "Critical"),
+        ("GRN-PONNI-5K", 30, 279, "High"), ("BIS-JIMJAM-100", 42, 27, "High"),
+    ):
+        product = products[sku]
+        item = next(item for item in CATALOG if item.sku == sku)
+        expected = sum(demand_for(item, (today + timedelta(days=d)).date()) for d in range(7))
+        reason = (f"{item.stock} on hand, {item.reserved} reserved, reorder point {item.reorder_point}. "
+                  f"Stored seven-day forecast: {expected} units.")
+        db.add(m.InventoryRecommendation(product_id=product.id, current_stock=item.stock, forecast_demand=expected,
+                                         safety_stock=item.reorder_point, recommended_order_quantity=quantity,
+                                         inventory_health_score=45 if priority == "Critical" else 66, confidence_score=0.81))
+        db.add(m.Recommendation(
+            product_id=product.id, type="low_stock" if item.stock <= item.reorder_point else "demand_risk",
+            title=f"Review replenishment for {product.name}", description=reason, agent_id="inventory_agent",
+            action_status="pending", priority=priority, impact_score=0.87, confidence_score=0.81,
+        ))
+        decision = m.ExecutiveDecision(
+            product_id=product.id, decision_type="procure", final_decision=f"Review a draft for {quantity} units.",
+            decision_reason=reason, status="Pending", priority=priority, requires_approval=True,
+            confidence_score=0.81, executive_score=83,
+        )
+        db.add(decision)
+        db.flush()
+        db.add(m.ProcurementPlan(
+            product_id=product.id, supplier_id=product.supplier_id, executive_decision_id=decision.id,
+            quantity=quantity, expected_cost=quantity * cost, expected_delivery_date=today + timedelta(days=1 if priority == "Critical" else 2),
+            status="Pending", priority=priority, procurement_risk="Medium",
+            explanation="Demo draft. Confirm supplier availability and approval before dispatch.",
+        ))
+
+    bread = batches["BAK-BREAD-400"][0]
+    chocolate = products["SNK-CHOC-180"]
+    db.add_all([
+        m.PromotionRecommendation(product_id=bread.product_id, batch_id=bread.id, risk_source="EXPIRY",
+                                  risk_level="HIGH", recommended_campaign="discount", expected_revenue=507,
+                                  expected_loss_prevented=507, status="PENDING"),
+        m.PromotionRecommendation(product_id=chocolate.id, risk_source="SLOW_MOVING", risk_level="MEDIUM",
+                                  recommended_campaign="bundle", expected_revenue=5584,
+                                  expected_loss_prevented=0, status="PENDING"),
+        m.WarehouseIncident(product_id=products["DAI-CURD-400"].id, incident_type="Expired batch awaiting quarantine",
+                            severity="Critical", description="Demo cycle count found six expired curd packs in the B3 stock record.",
+                            recommended_action="Hold the specific batch in the expiry zone and reconcile the count."),
+        m.WarehouseIncident(product_id=products["DAI-EGGS-6"].id, incident_type="Stockout during picking",
+                            severity="High", description="Demo pick face A2 has zero farm egg packs on hand at Adyar.",
+                            recommended_action="Check the next inbound delivery and review replenishment."),
+        m.WarehouseIncident(incident_type="Receiving rack over capacity", severity="High",
+                            description="Demo Velachery receiving rack C3 is holding more units than its recorded capacity.",
+                            recommended_action="Reconcile received cartons and move eligible stock to available storage."),
+    ])
+
+    for source, destination, distance, hours, cost in (
+        (0, 1, 7, 1.0, 275), (1, 2, 15, 1.8, 520), (2, 0, 14, 1.6, 485),
+    ):
+        db.add(m.WarehouseRoute(source_warehouse_id=stores[source].id, destination_warehouse_id=stores[destination].id,
+                                distance_km=distance, estimated_hours=hours, transit_cost=cost))
+    transfer = m.WarehouseTransferRequest(
+        source_warehouse_id=stores[1].id, destination_warehouse_id=stores[0].id,
+        requested_by="manager", urgency="Medium", distance_km=7, estimated_hours=1, shipping_cost=275,
+        status="Pending_Approval",
+    )
+    transfer.items = [m.WarehouseTransferItem(product_id=products["GRN-SUGAR-1K"].id, quantity=24, status="Pending")]
+    db.add(transfer)
+    for store in stores:
+        local_racks = [rack for rack in racks.values() if rack.warehouse_id == store.id]
+        db.add(m.WarehouseCapacity(
+            warehouse_id=store.id, rack_capacity=sum(rack.capacity for rack in local_racks),
+            rack_utilization=sum(rack.current_utilization for rack in local_racks),
+        ))
+
+
+def seed_telemetry(db: Session, products, stores, today: datetime):
+    sample = today + timedelta(hours=1)
+    for index, (rack, name, high) in enumerate((("A1", "Adyar dairy chiller", 7.8), ("A4", "Adyar freezer", -18.5)), 1):
+        device_id = f"CHN-DEMO-TEMP-{index}"
+        db.add(m.IoTDevice(
+            device_id=device_id, device_name=name, device_type="DHT22", mode="SIMULATION", status="Online",
+            warehouse_id=stores[0].id, warehouse_zone="FAST_MOVING", rack_code=rack,
+            mac_address=f"02:00:00:00:26:{index:02X}", last_heartbeat=sample, last_communication=sample,
+            config_json=json.dumps({"source": "seeded demo", "rack": rack}),
+        ))
+        for minute, value in enumerate((high - 0.6, high - 0.2, high)):
+            db.add(m.SensorReading(device_id=device_id, sensor_type="TEMPERATURE", value=value,
+                                   unit="°C", rack_id=rack, warehouse_id=stores[0].id, source="SIMULATED",
+                                   created_at=sample - timedelta(minutes=12 - minute * 5)))
+    db.add(m.SensorAnomaly(
+        type="TEMPERATURE_ANOMALY", severity="HIGH", device_id="CHN-DEMO-TEMP-1", zone_id="A1",
+        observed_value=7.8, expected_range="2–5 °C (demo operating target)",
+        explanation="Seeded simulated chiller excursion. Verify with a physical thermometer.",
+        status="OPEN", created_at=sample,
+    ))
+    for label, sku in (("jimjam", "BIS-JIMJAM-100"), ("oreo", "BIS-OREO-120"), ("lays", "SNK-LAYS-50")):
+        db.add(m.VisionProductMapping(yolo_label=label, product_id=products[sku].id))
+
+
+def seed_session(db: Session, as_of: date) -> None:
+    # All caller-controlled dates use the same day as the forecast date filters.
+    today = datetime.combine(as_of, datetime.min.time())
+    if any(db.query(model).first() for model in (m.User, m.Product, m.Supplier, m.Warehouse, m.GeneratedReport)):
+        raise RuntimeError("Choose a fresh database. The seed leaves existing records intact.")
+    for role, password in (("admin", "AdminPass123"), ("manager", "ManagerPass123"), ("staff", "StaffPass123")):
+        db.add(m.User(username=role, email=f"{role}@neurostack.example", role=role,
+                      hashed_password=get_password_hash(password)))
+    stores, racks = seed_network(db)
+    products, batches = seed_catalog(db, today, racks)
+    seed_sales_and_forecasts(db, products, as_of, today)
+    seed_workflows(db, products, batches, stores, racks, today)
+    seed_telemetry(db, products, stores, today)
+    db.flush()
+
+    for model, quantity in ((m.ProductBatch, m.ProductBatch.remaining_quantity), (m.RackProduct, m.RackProduct.quantity)):
+        totals = dict(db.query(model.product_id, func.sum(quantity)).group_by(model.product_id).all())
+        if any(totals.get(products[item.sku].id, 0) != item.stock for item in CATALOG):
+            raise RuntimeError(f"{model.__tablename__} does not reconcile with seeded stock.")
+
+
+def seed_db(as_of: date | None = None) -> None:
+    if settings.is_production or not is_sqlite:
+        raise RuntimeError("The demo seed is available only on a local SQLite database.")
     Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
-    
-    try:
-        # Check if users already exist to avoid double seeding
-        if db.query(models.User).first() is not None:
-            print("Database already contains data. Seeding skipped.")
-            return
+    with SessionLocal.begin() as db:
+        seed_session(db, as_of or datetime.now(IST).date())
+    print(f"Seeded {len(CATALOG)} SKUs across {len(STORES)} fictional Chennai dark stores.")
 
-        print("Seeding Users...")
-        # Password hashes for AdminPass123, ManagerPass123, StaffPass123
-        admin_pwd = get_password_hash("AdminPass123")
-        manager_pwd = get_password_hash("ManagerPass123")
-        staff_pwd = get_password_hash("StaffPass123")
-        
-        users = [
-            models.User(username="admin", email="admin@warehouse.com", hashed_password=admin_pwd, role="admin"),
-            models.User(username="manager", email="manager@warehouse.com", hashed_password=manager_pwd, role="manager"),
-            models.User(username="staff", email="staff@warehouse.com", hashed_password=staff_pwd, role="staff"),
-        ]
-        db.add_all(users)
-        db.commit()
-
-        print("Seeding Suppliers...")
-        suppliers = [
-            models.Supplier(name="Global Logistics Ltd", contact_name="Alice Green", email="alice@globallogistics.com", phone="1-800-555-0199", address="100 Shipping Way, Chicago, IL"),
-            models.Supplier(name="Food Distributors Corp", contact_name="Bob Miller", email="bob@fooddist.com", phone="1-800-555-0155", address="250 Grain Blvd, Minneapolis, MN"),
-            models.Supplier(name="Beverage Supplies Inc", contact_name="Clara Croft", email="clara@bevsupplies.com", phone="1-800-555-0177", address="50 Cola Dr, Atlanta, GA"),
-            models.Supplier(name="Electronics Solutions Co", contact_name="David Vance", email="david@elecsolve.com", phone="1-800-555-0188", address="77 Silicon Ave, San Jose, CA"),
-        ]
-        db.add_all(suppliers)
-        db.commit()
-
-        # Fetch supplier ids
-        sup_logistics = db.query(models.Supplier).filter_by(name="Global Logistics Ltd").first()
-        sup_food = db.query(models.Supplier).filter_by(name="Food Distributors Corp").first()
-        sup_bev = db.query(models.Supplier).filter_by(name="Beverage Supplies Inc").first()
-        sup_elec = db.query(models.Supplier).filter_by(name="Electronics Solutions Co").first()
-
-        print("Seeding Products & Inventory...")
-        # We specify products matching our business case scenarios:
-        # 1. Rice: Current stock = 2, sales trend increasing -> low stock alert
-        # 2. Chocolate Box: Current stock = 500, sales 2 per week -> slow moving alert
-        # 3. Soft Drink: Sales last week = 100, this week = 300 -> fast moving alert
-        # 4. Premium Coffee: Current stock = 28, reorder = 30 -> low stock alert
-        # 5. Smart Thermostat: High margin electronics
-        products_data = [
-            {"name": "Rice (10kg Bag)", "sku": "FOOD-RIC-10K", "description": "Long-grain white rice", "category": "Grains", "price": Decimal("25.00"), "supplier_id": sup_food.id, "stock": 2, "reorder": 20},
-            {"name": "Premium Chocolate Box", "sku": "SNACK-CHOC-BOX", "description": "Assorted fine chocolates", "category": "Snacks", "price": Decimal("15.00"), "supplier_id": sup_logistics.id, "stock": 500, "reorder": 10},
-            {"name": "Soft Drink (Pack of 24)", "sku": "BEV-COLA-24", "description": "Classic carbonated beverage cans", "category": "Beverages", "price": Decimal("12.50"), "supplier_id": sup_bev.id, "stock": 400, "reorder": 50},
-            {"name": "Premium Coffee Beans (1kg)", "sku": "BEV-COF-1K", "description": "Arabica whole bean coffee", "category": "Beverages", "price": Decimal("18.50"), "supplier_id": sup_bev.id, "stock": 28, "reorder": 30},
-            {"name": "Smart Thermostat", "sku": "ELEC-SMART-TERM", "description": "Wi-Fi enabled energy-saving thermostat", "category": "Electronics", "price": Decimal("120.00"), "supplier_id": sup_elec.id, "stock": 45, "reorder": 10},
-            {"name": "Organic Honey (500g)", "sku": "FOOD-HON-500", "description": "Pure raw blossom honey", "category": "Grains", "price": Decimal("9.99"), "supplier_id": sup_food.id, "stock": 80, "reorder": 15},
-        ]
-
-        for p_info in products_data:
-            product = models.Product(
-                name=p_info["name"],
-                sku=p_info["sku"],
-                description=p_info["description"],
-                category=p_info["category"],
-                price=p_info["price"],
-                supplier_id=p_info["supplier_id"]
-            )
-            db.add(product)
-            db.commit()
-            db.refresh(product)
-            
-            # Create inventory record
-            inventory = models.Inventory(
-                product_id=product.id,
-                quantity_on_hand=p_info["stock"],
-                reorder_point=p_info["reorder"]
-            )
-            db.add(inventory)
-            db.commit()
-
-        # Fetch product instances
-        p_rice = db.query(models.Product).filter_by(sku="FOOD-RIC-10K").first()
-        p_choc = db.query(models.Product).filter_by(sku="SNACK-CHOC-BOX").first()
-        p_cola = db.query(models.Product).filter_by(sku="BEV-COLA-24").first()
-        p_coffee = db.query(models.Product).filter_by(sku="BEV-COF-1K").first()
-        p_term = db.query(models.Product).filter_by(sku="ELEC-SMART-TERM").first()
-        p_honey = db.query(models.Product).filter_by(sku="FOOD-HON-500").first()
-
-        print("Seeding Sales (Last 6 Months Trend)...")
-        # Generate sales history
-        # Cola: Fast moving (huge volume this week vs last week)
-        # Choc: Slow moving (only 2 units sold per week)
-        # Rice: Increasing sales trend (20 bags sold last month, 40 bags this month, etc.)
-        today = datetime.utcnow()
-        sales_to_add = []
-        
-        # Historical months sales
-        for month_offset in range(6, -1, -1):
-            base_date = today - timedelta(days=30 * month_offset)
-            
-            # Rice: increasing sales
-            rice_sales_volume = (6 - month_offset) * 12 + random.randint(1, 5)
-            for _ in range(rice_sales_volume):
-                sale_date = base_date + timedelta(days=random.randint(0, 28))
-                qty = random.randint(1, 3)
-                sales_to_add.append(models.Sale(
-                    product_id=p_rice.id,
-                    quantity=qty,
-                    unit_price=p_rice.price,
-                    total_price=p_rice.price * qty,
-                    sale_date=sale_date
-                ))
-            
-            # Chocolate: static slow moving sales (2 units per week, approx 8 units per month)
-            for week in range(4):
-                sale_date = base_date + timedelta(days=week * 7 + random.randint(0, 3))
-                qty = 2
-                sales_to_add.append(models.Sale(
-                    product_id=p_choc.id,
-                    quantity=qty,
-                    unit_price=p_choc.price,
-                    total_price=p_choc.price * qty,
-                    sale_date=sale_date
-                ))
-            
-            # Soft Drink: Fast moving (huge surge in the current month)
-            # Normal months: 50 cans. Last month: 100 cans. Current month: 300 cans.
-            cola_sales_volume = 40 + random.randint(10, 20)
-            if month_offset == 1:
-                cola_sales_volume = 120
-            elif month_offset == 0:
-                cola_sales_volume = 320
-                
-            for _ in range(cola_sales_volume):
-                sale_date = base_date + timedelta(days=random.randint(0, 28))
-                # Add sales mostly during current month
-                qty = random.randint(2, 6)
-                sales_to_add.append(models.Sale(
-                    product_id=p_cola.id,
-                    quantity=qty,
-                    unit_price=p_cola.price,
-                    total_price=p_cola.price * qty,
-                    sale_date=sale_date
-                ))
-                
-            # Premium Coffee: steady sales
-            for _ in range(12):
-                sale_date = base_date + timedelta(days=random.randint(0, 28))
-                qty = random.randint(1, 2)
-                sales_to_add.append(models.Sale(
-                    product_id=p_coffee.id,
-                    quantity=qty,
-                    unit_price=p_coffee.price,
-                    total_price=p_coffee.price * qty,
-                    sale_date=sale_date
-                ))
-
-            # Smart Thermostat: occasional premium sales
-            for _ in range(3):
-                sale_date = base_date + timedelta(days=random.randint(0, 28))
-                qty = 1
-                sales_to_add.append(models.Sale(
-                    product_id=p_term.id,
-                    quantity=qty,
-                    unit_price=p_term.price,
-                    total_price=p_term.price * qty,
-                    sale_date=sale_date
-                ))
-
-        db.add_all(sales_to_add)
-        db.commit()
-
-        print("Seeding Expenses...")
-        expenses_to_add = []
-        for month_offset in range(6, -1, -1):
-            base_date = today - timedelta(days=30 * month_offset)
-            
-            # Monthly Rent
-            expenses_to_add.append(models.Expense(
-                category="rent", amount=Decimal("2000.00"), 
-                expense_date=base_date + timedelta(days=1), description="Warehouse facility lease"
-            ))
-            # Monthly Utilities (higher in summer/winter)
-            utils = 450 + 200 * random.random()
-            expenses_to_add.append(models.Expense(
-                category="utilities", amount=Decimal(f"{utils:.2f}"), 
-                expense_date=base_date + timedelta(days=5), description="Electricity, heating, water"
-            ))
-            # Monthly Labor
-            expenses_to_add.append(models.Expense(
-                category="labor", amount=Decimal("3500.00"), 
-                expense_date=base_date + timedelta(days=28), description="Staff payroll and labor contract"
-            ))
-            # Procurement expense (fluctuating)
-            proc_amount = 3000 + 4000 * random.random()
-            expenses_to_add.append(models.Expense(
-                category="procurement", amount=Decimal(f"{proc_amount:.2f}"), 
-                expense_date=base_date + timedelta(days=15), description="Supplier inventory replenishment"
-            ))
-
-        db.add_all(expenses_to_add)
-        db.commit()
-
-        print("Seeding AI Forecasts...")
-        forecasts = [
-            models.Forecast(product_id=p_rice.id, forecast_date=today + timedelta(days=7), forecasted_quantity=100, confidence_score=0.92, agent_id="demand_agent"),
-            models.Forecast(product_id=p_cola.id, forecast_date=today + timedelta(days=7), forecasted_quantity=450, confidence_score=0.88, agent_id="demand_agent"),
-            models.Forecast(product_id=p_choc.id, forecast_date=today + timedelta(days=14), forecasted_quantity=8, confidence_score=0.95, agent_id="demand_agent"),
-            models.Forecast(product_id=p_coffee.id, forecast_date=today + timedelta(days=7), forecasted_quantity=45, confidence_score=0.85, agent_id="demand_agent"),
-        ]
-        db.add_all(forecasts)
-        db.commit()
-
-        print("Seeding AI Recommendations...")
-        recommendations = [
-            models.Recommendation(
-                product_id=p_rice.id,
-                type="low_stock",
-                title="Critical Stock Replenishment Required",
-                description="Stock is down to 2 Units. Sales trend shows a 120% increase month-over-month. Demand Agent predicts 100 units needed next week. Recommend reordering 120 bags.",
-                action_status="pending",
-                impact_score=0.95,
-                agent_id="inventory_agent"
-            ),
-            models.Recommendation(
-                product_id=p_cola.id,
-                type="fast_moving",
-                title="Accelerate Soft Drink Procurement",
-                description="Soft Drink sales spiked from 100 to 300 packages this week. Current stock is 400. Demand Agent forecasts sales of 450 next week. Risk of stock-out is high. Reordering 200 units recommended.",
-                action_status="pending",
-                impact_score=0.89,
-                agent_id="procurement_agent"
-            ),
-            models.Recommendation(
-                product_id=p_choc.id,
-                type="slow_moving",
-                title="Slow-Moving Inventory Promotion",
-                description="Premium Chocolate Box sales are steady at only 2 units per week. Warehouse holds 500 units (representing a holding overhead of $300/month). Recommendation: Launch 25% discount campaign or bundle with Coffee to liquidate stock.",
-                action_status="pending",
-                impact_score=0.65,
-                agent_id="slow_moving_agent"
-            ),
-            models.Recommendation(
-                product_id=p_coffee.id,
-                type="low_stock",
-                title="Coffee Beans Stock Alert",
-                description="Coffee beans stock (28 units) is below the safety threshold (30 units). Demand Agent forecasts 45 units for next week. Procurement recommends ordering 50 units.",
-                action_status="pending",
-                impact_score=0.72,
-                agent_id="inventory_agent"
-            )
-        ]
-        db.add_all(recommendations)
-        db.commit()
-
-        print("Seeding Promotion History for ML...")
-        promo_campaigns = []
-        promo_performances = []
-        for p in [p_rice, p_choc, p_cola, p_coffee]:
-            # Generate 3 past campaigns for each
-            for i in range(1, 4):
-                c = models.PromotionCampaign(
-                    product_id=p.id,
-                    campaign_name=f"Historic Promo {i} for {p.name}",
-                    campaign_type="discount",
-                    discount_percentage=10.0 * i,
-                    start_date=today - timedelta(days=30 * i),
-                    end_date=today - timedelta(days=30 * i - 7),
-                    status="COMPLETED",
-                    priority_level="Medium"
-                )
-                promo_campaigns.append(c)
-        
-        db.add_all(promo_campaigns)
-        db.commit()
-
-        # Re-query to get IDs
-        saved_campaigns = db.query(models.PromotionCampaign).all()
-        for c in saved_campaigns:
-            rev_before = float(c.product.price) * random.randint(10, 50)
-            rev_after = rev_before * (1.2 + random.random()) # 20% to 120% increase
-            perf = models.PromotionPerformance(
-                campaign_id=c.id,
-                product_id=c.product_id,
-                sales_before=int(rev_before / float(c.product.price)),
-                sales_after=int(rev_after / float(c.product.price)),
-                inventory_before=100,
-                inventory_after=100 - int(rev_after / float(c.product.price)),
-                revenue_before=rev_before,
-                revenue_after=rev_after,
-                effectiveness_score=random.randint(40, 95)
-            )
-            promo_performances.append(perf)
-            
-        db.add_all(promo_performances)
-        db.commit()
-
-        print("Seeding Agent Decisions...")
-        decisions = [
-            models.AgentDecision(
-                decision_type="procure",
-                summary="Procure 120 units of Rice (10kg Bag) from Food Distributors Corp. Net price estimated: $3,000. Delivery delay calculated: 3 days with low risk.",
-                raw_payload='{"product_id": 1, "quantity": 120, "supplier_id": 2, "cost": 3000.0, "risk_score": 0.1}',
-                status="pending_review"
-            ),
-            models.AgentDecision(
-                decision_type="bundle_promo",
-                summary="Bundle Chocolate Box with Coffee Beans. 15% combined discount applied. Estimated to clear 100 units of chocolate in 30 days.",
-                raw_payload='{"products": [2, 4], "discount": 0.15, "target_reduction": 100}',
-                status="pending_review"
-            )
-        ]
-        db.add_all(decisions)
-        db.commit()
-
-        print("Database seeded successfully!")
-
-    finally:
-        db.close()
 
 if __name__ == "__main__":
-    seed_db()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--as-of", type=date.fromisoformat, help="Demo reference date (YYYY-MM-DD). Defaults to today in India.")
+    seed_db(parser.parse_args().as_of)

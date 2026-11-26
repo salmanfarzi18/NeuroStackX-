@@ -563,8 +563,8 @@ export default function NetworkCenterPage() {
                     <span className="text-[11px] text-[var(--text-secondary)]">Efficiency Score: {s.efficiency_score}%</span>
                   </div>
                   <div className="text-right font-mono">
-                    <span className="text-[var(--state-success)] font-bold block">${s.revenue.toLocaleString()}</span>
-                    <span className="text-[var(--state-error)] block text-[11px]">${s.expenses.toLocaleString()}</span>
+                    <span className="text-[var(--state-success)] font-bold block">₹{s.revenue.toLocaleString()}</span>
+                    <span className="text-[var(--state-error)] block text-[11px]">₹{s.expenses.toLocaleString()}</span>
                   </div>
                 </div>
               ))}
@@ -585,7 +585,7 @@ export default function NetworkCenterPage() {
                     <span className="font-bold text-[var(--text-primary)]">{rt.from} &rarr; {rt.to}</span>
                     <p className="text-[11px] text-[var(--text-secondary)] mt-1">{rt.dist} km | Est. Delivery: {rt.time} hours</p>
                   </div>
-                  <strong className="text-[var(--primary-purple)] font-mono font-bold">${rt.cost}</strong>
+                  <strong className="text-[var(--primary-purple)] font-mono font-bold">₹{rt.cost}</strong>
                 </div>
               ))}
             </div>

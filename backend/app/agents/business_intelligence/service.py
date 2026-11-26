@@ -69,13 +69,13 @@ class BusinessIntelligenceService:
             rev_growth = financial["revenue_growth_pct"]
 
             if rev_growth > 5:
-                today_summary = f"Strong performance: Revenue at ${revenue:,.2f} with {rev_growth:+.1f}% growth."
+                today_summary = f"Strong performance: Revenue at INR {revenue:,.2f} with {rev_growth:+.1f}% growth."
             elif rev_growth < -5:
-                today_summary = f"Attention needed: Revenue at ${revenue:,.2f}, down {abs(rev_growth):.1f}% from prior period."
+                today_summary = f"Attention needed: Revenue at INR {revenue:,.2f}, down {abs(rev_growth):.1f}% from prior period."
             else:
-                today_summary = f"Stable operations: Revenue at ${revenue:,.2f} with {rev_growth:+.1f}% change."
+                today_summary = f"Stable operations: Revenue at INR {revenue:,.2f} with {rev_growth:+.1f}% change."
 
-            week_change = f"This week: Net profit ${net_profit:,.2f}, enterprise score {enterprise_score}/100."
+            week_change = f"This week: Net profit INR {net_profit:,.2f}, enterprise score {enterprise_score}/100."
             focus_areas = [r["title"] for r in risk_insights[:3]] if risk_insights else ["All systems performing normally."]
 
             return {

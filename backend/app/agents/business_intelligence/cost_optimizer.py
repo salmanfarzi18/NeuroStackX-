@@ -50,7 +50,7 @@ class CostOptimizer:
                         "holding_cost_monthly": round(excess_value * 0.025, 2),
                         "recommendation": (
                             f"Reduce {item.product.name} stock by {excess_units} units via promotions "
-                            "or inter-warehouse transfers to free ${:.2f} in working capital.".format(excess_value)
+                            "or inter-warehouse transfers to free INR {:.2f} in working capital.".format(excess_value)
                         ),
                         "priority": "high" if excess_value > 5000 else "medium",
                         "potential_savings": round(excess_value * 0.025, 2),
@@ -85,7 +85,7 @@ class CostOptimizer:
                         "days_without_sale": 60,
                         "recommendation": (
                             f"Liquidate {item.product.name} ({item.quantity_on_hand} units) "
-                            f"via clearance promotion or return to supplier to recover ${stock_value:,.2f}."
+                            f"via clearance promotion or return to supplier to recover INR {stock_value:,.2f}."
                         ),
                         "priority": "high" if stock_value > 2000 else "medium",
                         "potential_savings": round(stock_value * 0.6, 2),
@@ -120,7 +120,7 @@ class CostOptimizer:
                         "potential_savings": round(total * 0.12, 2),
                         "recommendation": (
                             f"Negotiate volume discounts for {exp.category} category. "
-                            f"Estimated savings: ${total * 0.12:,.2f} (12% reduction)."
+                            f"Estimated savings: INR {total * 0.12:,.2f} (12% reduction)."
                         ),
                         "priority": "high" if total > 10000 else "medium",
                     })

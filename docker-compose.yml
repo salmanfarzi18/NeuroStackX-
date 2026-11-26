@@ -1,0 +1,37 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_MODE: sqlite
+      SQLITE_PATH: /data/wms.db
+      WAREHOUSE_OS_DATABASE_URL: ${WAREHOUSE_OS_DATABASE_URL:-sqlite+aiosqlite:////data/neurostackx.db}
+      WAREHOUSE_OS_SEED_CATALOG: "true"
+      WAREHOUSE_OS_OCR_PATH: /data/models
+      WAREHOUSE_OS_OCR_DOWNLOAD: "true"
+      CORS_ORIGINS: '["http://localhost:3011","http://127.0.0.1:3011"]'
+      YOLO_CONFIG_DIR: /data/ultralytics
+    ports:
+      - "127.0.0.1:8003:8000"
+    volumes:
+      - demo-warehouse:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 4s
+      retries: 12
+      start_period: 20s
+  frontend:
+    build:
+      context: frontend
+    environment:
+      NEUROSTACK_BACKEND_URL: http://backend:8000/api
+      NEUROSTACK_SITE_URL: http://localhost:3011
+    ports:
+      - "127.0.0.1:3011:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+volumes:
+  demo-warehouse:

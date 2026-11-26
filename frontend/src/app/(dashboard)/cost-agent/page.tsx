@@ -73,8 +73,8 @@ export default function CostAgentPage() {
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: 'Total Procurement Cost', value: `$${totalCost.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, color: 'text-[var(--text-primary)]' },
-          { label: 'Estimated Savings',       value: `$${totalSavings.toFixed(2)}`,                                                                    color: 'text-[var(--state-success)]' },
+          { label: 'Total Procurement Cost', value: `₹${totalCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, color: 'text-[var(--text-primary)]' },
+          { label: 'Estimated Savings',       value: `₹${totalSavings.toFixed(2)}`,                                                                    color: 'text-[var(--state-success)]' },
           { label: 'Over Budget Items',        value: overBudget,                                                                                       color: overBudget > 0 ? 'text-[var(--state-error)]' : 'text-[var(--state-success)]' },
           { label: 'Avg Confidence',           value: `${avgConf}%`,                                                                                   color: 'text-[var(--primary-purple)]' },
         ].map(stat => (
@@ -115,10 +115,10 @@ export default function CostAgentPage() {
                   <tr key={rec.id} className="hover:bg-[var(--bg-table-row-hover)] transition-colors">
                     <td className="py-3 px-4 font-semibold text-[var(--text-primary)]">{rec.product_name}</td>
                     <td className="py-3 px-4 text-[var(--text-secondary)] max-w-[180px] truncate">{rec.selected_supplier || '—'}</td>
-                    <td className="py-3 px-4 font-bold font-mono text-[var(--text-primary)]">${(rec.procurement_cost || 0).toFixed(2)}</td>
+                    <td className="py-3 px-4 font-bold font-mono text-[var(--text-primary)]">₹{(rec.procurement_cost || 0).toFixed(2)}</td>
                     <td className="py-3 px-4 font-bold font-mono">
                       <span className={rec.estimated_savings > 0 ? 'text-[var(--state-success)]' : 'text-[var(--text-muted)]'}>
-                        {rec.estimated_savings > 0 ? `$${rec.estimated_savings.toFixed(2)}` : '—'}
+                        {rec.estimated_savings > 0 ? `₹${rec.estimated_savings.toFixed(2)}` : '—'}
                       </span>
                     </td>
                     <td className="py-3 px-4">

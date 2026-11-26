@@ -50,7 +50,7 @@ class BoardMeetingService:
         net_profit = financial["net_profit"]
         rev_growth = financial["revenue_growth_pct"]
         revenue_summary = (
-            f"Enterprise revenue for the {meeting_type} period: ${revenue:,.2f}. "
+            f"Enterprise revenue for the {meeting_type} period: INR {revenue:,.2f}. "
             f"Revenue growth: {rev_growth:+.1f}% vs prior period. "
             f"{'Exceeding targets.' if rev_growth > 0 else 'Below target – action required.'}"
         )
@@ -59,9 +59,9 @@ class BoardMeetingService:
         gross_profit = financial["gross_profit"]
         gross_margin = financial["gross_margin_pct"]
         profit_summary = (
-            f"Gross profit: ${gross_profit:,.2f} ({gross_margin:.1f}% margin). "
-            f"Net profit: ${net_profit:,.2f} ({financial['net_margin_pct']:.1f}% margin). "
-            f"Cash flow: ${financial['cash_flow']:,.2f}."
+            f"Gross profit: INR {gross_profit:,.2f} ({gross_margin:.1f}% margin). "
+            f"Net profit: INR {net_profit:,.2f} ({financial['net_margin_pct']:.1f}% margin). "
+            f"Cash flow: INR {financial['cash_flow']:,.2f}."
         )
 
         # Warehouse Performance
@@ -69,7 +69,7 @@ class BoardMeetingService:
         if wh_rankings:
             top_wh = wh_rankings[0]
             wh_perf = (
-                f"Top warehouse: {top_wh['warehouse_name']} with ${top_wh['revenue_30d']:,.2f} revenue "
+                f"Top warehouse: {top_wh['warehouse_name']} with INR {top_wh['revenue_30d']:,.2f} revenue "
                 f"and {top_wh['utilization_pct']:.1f}% utilization. "
                 f"{len(benchmarks)} warehouses monitored."
             )
@@ -114,7 +114,7 @@ class BoardMeetingService:
         forecasted_profit = financial["forecasted_profit_q"]
         demand_forecast = (
             f"AI demand forecast accuracy: {forecast_accuracy:.1f}%. "
-            f"Projected profit next quarter: ${forecasted_profit:,.2f}. "
+            f"Projected profit next quarter: INR {forecasted_profit:,.2f}. "
             "Demand signals indicate stable to moderate growth."
         )
 
@@ -138,8 +138,8 @@ class BoardMeetingService:
             f"PERIOD: {period_start.strftime('%Y-%m-%d')} to {period_end.strftime('%Y-%m-%d')}\n\n"
             f"Enterprise Readiness Score: {enterprise_score}/100\n\n"
             f"KEY HIGHLIGHTS:\n"
-            f"• Revenue: ${revenue:,.2f} ({rev_growth:+.1f}% growth)\n"
-            f"• Net Profit: ${net_profit:,.2f} ({financial['net_margin_pct']:.1f}% margin)\n"
+            f"• Revenue: INR {revenue:,.2f} ({rev_growth:+.1f}% growth)\n"
+            f"• Net Profit: INR {net_profit:,.2f} ({financial['net_margin_pct']:.1f}% margin)\n"
             f"• Forecast Accuracy: {forecast_accuracy:.1f}%\n"
             f"• Promotion ROI: {promo_roi:.1f}%\n"
             f"• Active Risks: {len(risk_insights)}\n"

@@ -1,356 +1,149 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { ChevronDown, Download, FileText, RefreshCw } from 'lucide-react';
+import { WarehouseChat } from '@/components/assistant/warehouse-chat';
 import { api } from '@/lib/api';
 import { apiBaseUrl } from '../../../lib/api-origin';
-import { 
-  Send, BrainCircuit, Activity, FileText, Download, Info, RefreshCw, HelpCircle, User
-} from 'lucide-react';
+
+type Report = {
+  id: number;
+  report_name: string;
+  generated_by: string;
+  file_path: string;
+};
 
 export default function ExecutiveAssistant() {
-  const [messages, setMessages] = useState<any[]>([
-    {
-      role: 'assistant',
-      text: 'Ask about stock levels, batches nearing expiry, or recorded demand forecasts.',
-      confidence: null,
-      sources: [],
-      provider: null
-    }
-  ]);
-  const [inputText, setInputText] = useState('');
-  const [sending, setSending] = useState(false);
-  const [summary, setSummary] = useState<any | null>(null);
-  const [reports, setReports] = useState<any[]>([]);
-  const [generatingReport, setGeneratingReport] = useState(false);
+  const [reports, setReports] = useState<Report[]>([]);
+  const [reportType, setReportType] = useState('Inventory');
   const [fileFormat, setFileFormat] = useState('PDF');
-  
-  const chatEndRef = useRef<HTMLDivElement>(null);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [generating, setGenerating] = useState(false);
+  const [reportError, setReportError] = useState('');
 
-  useEffect(() => {
-    fetchSummary();
-    fetchReports();
-  }, []);
-
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, sending]);
-
-  const fetchSummary = async () => {
+  async function refreshReports() {
+    setReportError('');
     try {
-      const data = await api.assistant.executiveSummary();
-      setSummary(data);
-    } catch (e: any) {
-      console.warn(e.message || e);
+      setReports(await api.assistant.reports() || []);
+    } catch {
+      setReportError('Report history is temporarily unavailable.');
     }
-  };
+  }
 
-  const fetchReports = async () => {
+  async function generateReport(event: FormEvent) {
+    event.preventDefault();
+    setGenerating(true);
+    setReportError('');
     try {
-      const data = await api.assistant.reports();
-      setReports(data || []);
-    } catch (e: any) {
-      console.warn(e.message || e);
-    }
-  };
-
-  const handleSend = async (textToSend?: string) => {
-    const queryText = textToSend || inputText;
-    if (!queryText.trim() || sending) return;
-
-    if (!textToSend) {
-      setInputText('');
-    }
-
-    setMessages(prev => [...prev, { role: 'user', text: queryText }]);
-    setSending(true);
-
-    try {
-      const history = messages.slice(1).filter(turn => turn.provider !== 'Unavailable').slice(-8)
-        .map(turn => ({ role: turn.role, content: String(turn.text).slice(0, 2000) }));
-      const response = await api.assistant.chat(queryText, history);
-      setMessages(prev => [...prev, {
-        role: 'assistant',
-        text: response.text,
-        confidence: response.confidence_score,
-        sources: response.sources,
-        provider: response.provider
-      }]);
-    } catch (e: any) {
-      console.warn(e.message || e);
-      setMessages(prev => [...prev, {
-        role: 'assistant',
-        text: 'The assistant couldn’t process that request. Try again or open the relevant workspace module.',
-        confidence: null,
-        sources: [],
-        provider: 'Unavailable'
-      }]);
+      const dates = reportType === 'Financial' ? { start_date: startDate, end_date: endDate } : undefined;
+      await api.assistant.generateReport(reportType, fileFormat, dates);
+      await refreshReports();
+    } catch (error) {
+      setReportError(error instanceof Error ? error.message : 'The report could not be generated.');
     } finally {
-      setSending(false);
+      setGenerating(false);
     }
-  };
+  }
 
-  const handleGenerateReport = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setGeneratingReport(true);
+  async function downloadReport(report: Report) {
+    setReportError('');
     try {
-      await api.assistant.generateReport('Inventory', fileFormat);
-      await fetchReports();
-    } catch (e: any) {
-      alert(`Report Generation Failed: ${e.message}`);
-    } finally {
-      setGeneratingReport(false);
+      const response = await fetch(apiBaseUrl() + '/ai/reports/download/' + report.id, {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      if (!response.ok) throw new Error('Download failed');
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = report.file_path;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setReportError('The report could not be downloaded. Please try again.');
     }
-  };
-
-  const handleDownload = async (id: number, name: string) => {
-    try {
-      const response = await fetch(`${apiBaseUrl()}/ai/reports/download/${id}`, { cache: 'no-store' });
-      
-      if (!response.ok) {
-        throw new Error('Failed to download report file from server');
-      }
-      
-      const reportItem = reports.find((r) => r.id === id);
-      const ext = reportItem?.file_path ? reportItem.file_path.split('.').pop() : 'pdf';
-      const downloadName = name.endsWith(`.${ext}`) ? name : `${name}.${ext}`;
-      
-      const blob = await response.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = downloadName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-    } catch (e: any) {
-      console.warn(e.message || e);
-      alert(`Download failed: ${e.message}`);
-    }
-  };
-
-  const suggestedQuestions = [
-    "Why was Rice reordered?",
-    "Give me an executive summary of current warehouse stock",
-    "Explain the risk levels for cooking oil",
-    "List generated procurement plans"
-  ];
+  }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:h-[calc(100vh-8rem)]">
-      
-      {/* LEFT 2 COLS: CHAT WORKSPACE */}
-      <div className="lg:col-span-2 flex flex-col glass-card overflow-hidden h-[600px] lg:h-full">
-        <div className="px-6 py-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-[var(--primary-purple-subtle)] text-[var(--primary-purple)] border border-[var(--primary-purple)]/20 rounded-xl">
-              <BrainCircuit size={20} />
-            </div>
-            <div>
-              <h2 className="font-bold text-[var(--text-primary)] text-base">NeuroStackX AI Assistant</h2>
-              <p className="text-xs text-[var(--text-secondary)]">Generative RAG Engine grounded in real-time warehouse data</p>
-            </div>
-          </div>
-          <button 
-            onClick={() => setMessages([messages[0]])}
-            className="text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] bg-[var(--bg-surface-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border-app)] px-3 py-1.5 rounded-xl transition-all cursor-pointer"
-          >
-            Clear History
-          </button>
-        </div>
-
-        {/* CHAT MESSAGES SCROLL AREA */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {messages.map((m, i) => (
-            <div 
-              key={i} 
-              className={`flex gap-3.5 max-w-[85%] ${m.role === 'user' ? 'ml-auto flex-row-reverse' : 'mr-auto'}`}
+    <div className="mx-auto max-w-5xl space-y-4">
+      <WarehouseChat />
+      <details
+        onToggle={event => {
+          if (event.currentTarget.open) void refreshReports();
+        }}
+        className="group rounded-xl border border-[var(--border-app)] bg-[var(--bg-card)]"
+      >
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold">
+          <FileText size={16} aria-hidden="true" className="text-[var(--primary-purple)]" />
+          Reports
+          <ChevronDown size={16} aria-hidden="true" className="ml-auto transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="grid gap-5 border-t border-[var(--border-app)] p-4 sm:grid-cols-2">
+          <form onSubmit={generateReport} className="space-y-2">
+            <label htmlFor="report-type" className="block text-sm">Report type</label>
+            <select
+              id="report-type"
+              value={reportType}
+              onChange={event => setReportType(event.target.value)}
+              className="w-full rounded-lg border border-[var(--border-app)] bg-[var(--bg-input)] px-3 py-2 text-sm"
             >
-              <div className={`p-2.5 rounded-xl h-fit shrink-0 ${
-                m.role === 'user' ? 'bg-[var(--btn-primary)] text-white' : 'bg-[var(--bg-surface-elevated)] border border-[var(--border-app)] text-[var(--primary-purple)]'
-              }`}>
-                {m.role === 'user' ? <User size={16} /> : <BrainCircuit size={16} />}
+              <option value="Inventory">Inventory</option>
+              <option value="Financial">Financial</option>
+            </select>
+            {reportType === 'Financial' && (
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="min-w-0 text-sm">Start date
+                  <input type="date" required value={startDate} max={endDate || undefined} onChange={event => setStartDate(event.target.value)}
+                    className="mt-1 block w-full min-w-0 rounded-lg border border-[var(--border-app)] bg-[var(--bg-input)] px-2 py-2" />
+                </label>
+                <label className="min-w-0 text-sm">End date
+                  <input type="date" required value={endDate} min={startDate || undefined} onChange={event => setEndDate(event.target.value)}
+                    className="mt-1 block w-full min-w-0 rounded-lg border border-[var(--border-app)] bg-[var(--bg-input)] px-2 py-2" />
+                </label>
               </div>
-              
-              <div className="space-y-2">
-                <div className={`p-4 rounded-2xl text-xs leading-relaxed ${
-                  m.role === 'user' 
-                    ? 'bg-[var(--btn-primary)] text-white rounded-tr-none shadow-xs' 
-                    : 'bg-[var(--bg-surface-elevated)] border border-[var(--border-app)] text-[var(--text-primary)] rounded-tl-none'
-                }`}>
-                  <p className="whitespace-pre-wrap">{m.text}</p>
-                </div>
-
-                {m.role === 'assistant' && (
-                  <div className="flex flex-wrap items-center gap-3 px-1 text-[11px]">
-                    {m.confidence > 0 && (
-                      <span className="text-[var(--text-secondary)] flex items-center gap-1 font-medium bg-[var(--bg-surface-elevated)] px-2 py-0.5 rounded-lg border border-[var(--border-app)]">
-                        Confidence Score: 
-                        <span className="text-[var(--primary-purple)] font-bold">{Math.round(m.confidence * 100)}%</span>
-                      </span>
-                    )}
-                    {m.sources && m.sources.length > 0 && (
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[var(--text-muted)]">Sources:</span>
-                        <div className="flex gap-1.5 flex-wrap">
-                          {m.sources.map((src: string, j: number) => (
-                            <span 
-                              key={j} 
-                              className="px-2 py-0.5 bg-[var(--bg-surface-elevated)] text-[var(--text-secondary)] rounded-lg border border-[var(--border-app)] hover:text-[var(--text-primary)] transition-colors cursor-help inline-flex items-center gap-1"
-                              title="Verified grounding source"
-                            >
-                              <Info size={10} />
-                              {src}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-
-          {sending && (
-            <div className="flex gap-3.5 max-w-[85%] mr-auto items-center">
-              <div className="p-2.5 rounded-xl bg-[var(--bg-surface-elevated)] border border-[var(--border-app)] text-[var(--primary-purple)] animate-pulse">
-                <BrainCircuit size={16} />
-              </div>
-              <div className="flex gap-1.5 items-center bg-[var(--bg-surface-elevated)] p-3.5 rounded-2xl rounded-tl-none border border-[var(--border-app)]">
-                <div className="w-2 h-2 bg-[var(--primary-purple)] rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                <div className="w-2 h-2 bg-[var(--primary-purple)] rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                <div className="w-2 h-2 bg-[var(--primary-purple)] rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
-              </div>
-            </div>
-          )}
-          
-          <div ref={chatEndRef} />
-        </div>
-
-        {/* INPUT FORM & RECOMMENDED CHAT PILLS */}
-        <div className="p-4 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-elevated)] space-y-3">
-          <div className="flex flex-wrap gap-2 items-center">
-            <span className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
-              <HelpCircle size={12} /> Suggested:
-            </span>
-            {suggestedQuestions.map((q, idx) => (
-              <button
-                key={idx}
-                onClick={() => handleSend(q)}
-                disabled={sending}
-                className="px-2.5 py-1 text-[11px] font-medium bg-[var(--bg-card)] hover:bg-[var(--primary-purple-subtle)] border border-[var(--border-app)] text-[var(--text-secondary)] hover:text-[var(--primary-purple)] rounded-full transition-all cursor-pointer"
-              >
-                {q}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={inputText}
-              onChange={e => setInputText(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && handleSend()}
-              disabled={sending}
-              placeholder="Ask NSX Assistant about products, safety stock, cost variance, or supplier risks..."
-              className="flex-1 bg-[var(--bg-input)] border border-[var(--border-app)] rounded-xl px-4 py-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-placeholder)] focus:outline-none focus:border-[var(--border-focus)] transition-colors"
-            />
-            <button
-              onClick={() => handleSend()}
-              disabled={sending || !inputText.trim()}
-              aria-label="Send message"
-              className="p-2.5 px-4 bg-[var(--btn-primary)] hover:opacity-90 disabled:opacity-40 text-white rounded-xl transition-all cursor-pointer"
+            )}
+            <label htmlFor="report-format" className="block text-sm">Export file format</label>
+            <select
+              id="report-format"
+              value={fileFormat}
+              onChange={event => setFileFormat(event.target.value)}
+              className="w-full rounded-lg border border-[var(--border-app)] bg-[var(--bg-input)] px-3 py-2 text-sm"
             >
-              <Send size={16} />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* RIGHT 1 COL: REPORT GENERATION & KPI WORKSPACE */}
-      <div className="space-y-6 h-full flex flex-col overflow-y-auto">
-        
-        {/* EXECUTIVE REPORT GENERATOR */}
-        <div className="glass-card p-6 space-y-4">
-          <h3 className="font-bold text-[var(--text-primary)] text-sm flex items-center gap-2">
-            <FileText className="text-[var(--primary-purple)]" size={18} />
-            Executive Report Center
-          </h3>
-          <p className="text-xs text-[var(--text-secondary)]">Generate and export fully detailed PDF, Excel, or CSV report sheets.</p>
-          
-          <form onSubmit={handleGenerateReport} className="space-y-3">
-            <p className="text-xs text-[var(--text-secondary)]">Inventory health and SKU levels</p>
-            
-            <div>
-              <label className="block text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wider mb-1">Export File Format</label>
-              <select 
-                value={fileFormat}
-                onChange={e => setFileFormat(e.target.value)}
-                className="w-full bg-[var(--bg-input)] border border-[var(--border-app)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--border-focus)]"
-              >
-                <option value="PDF">Portable Document Format (PDF)</option>
-                <option value="EXCEL">Microsoft Excel Sheet (XLSX)</option>
-                <option value="CSV">Comma Separated Values (CSV)</option>
-              </select>
-            </div>
-
-            <button
-              type="submit"
-              disabled={generatingReport}
-              className="w-full py-2.5 bg-[var(--btn-primary)] hover:opacity-90 disabled:opacity-50 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2 text-xs cursor-pointer shadow-sm"
-            >
-              {generatingReport ? <Activity size={16} className="animate-spin" /> : <FileText size={16} />}
-              {generatingReport ? 'Generating Report...' : 'Generate & Export Report'}
+              <option value="PDF">PDF</option>
+              <option value="EXCEL">Excel (.xlsx)</option>
+              <option value="CSV">CSV</option>
+            </select>
+            <button type="submit" disabled={generating} className="rounded-lg bg-[var(--btn-primary)] px-3 py-2 text-sm font-medium text-white disabled:opacity-50">
+              {generating ? 'Generating report…' : 'Generate report'}
             </button>
           </form>
-        </div>
-
-        {/* REPORT DOWNLOAD ARCHIVE */}
-        <div className="glass-card p-6 flex-1 flex flex-col min-h-[280px]">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-bold text-[var(--text-primary)] text-sm flex items-center gap-2">
-              <Download className="text-[var(--state-success)]" size={16} />
-              Exported Report History
-            </h3>
-            <button 
-              onClick={fetchReports}
-              aria-label="Refresh reports"
-              className="p-1.5 hover:bg-[var(--bg-hover)] rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-            >
-              <RefreshCw size={14} />
-            </button>
-          </div>
-          
-          <div className="flex-1 overflow-y-auto space-y-2 max-h-[350px] pr-1">
+          <div className="min-w-0">
+            <div className="mb-2 flex items-center justify-between">
+              <h3 className="text-sm font-semibold">Report history</h3>
+              <button onClick={() => void refreshReports()} aria-label="Refresh reports" className="rounded-md p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]">
+                <RefreshCw size={15} aria-hidden="true" />
+              </button>
+            </div>
             {reports.length === 0 ? (
-              <p className="text-[var(--text-muted)] text-center py-8 text-xs">No exported reports found. Use the generator above.</p>
+              <p className="text-sm text-[var(--text-muted)]">No reports yet.</p>
             ) : (
-              reports.map((rep) => (
-                <div key={rep.id} className="p-3 bg-[var(--bg-surface-elevated)] border border-[var(--border-app)] rounded-xl flex items-center justify-between hover:border-[var(--primary-purple)]/40 transition-colors">
-                  <div className="space-y-0.5 min-w-0 pr-2">
-                    <div className="text-xs font-semibold text-[var(--text-primary)] truncate" title={rep.report_name}>
-                      {rep.report_name}
-                    </div>
-                    <div className="text-[11px] text-[var(--text-secondary)]">
-                      Format: <span className="text-[var(--primary-purple)] font-bold uppercase">{rep.file_path.split('.').pop()}</span> | By {rep.generated_by}
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => handleDownload(rep.id, rep.report_name)}
-                    className="p-2 bg-[var(--state-success-bg)] hover:opacity-80 text-[var(--state-success)] border border-[var(--state-success-border)] rounded-lg transition-all cursor-pointer shrink-0"
-                    title="Download file"
-                    aria-label={`Download ${rep.report_name}`}
-                  >
-                    <Download size={14} />
-                  </button>
-                </div>
-              ))
+              <ul className="max-h-56 space-y-2 overflow-y-auto">
+                {reports.map(report => (
+                  <li key={report.id}>
+                    <button onClick={() => void downloadReport(report)} className="flex w-full items-center gap-2 rounded-lg border border-[var(--border-app)] px-3 py-2 text-left text-sm hover:bg-[var(--bg-hover)]">
+                      <Download size={15} aria-hidden="true" className="shrink-0 text-[var(--primary-purple)]" />
+                      <span className="min-w-0 wrap-anywhere">{report.report_name} · {report.file_path.split('.').pop()?.toUpperCase()}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
+          {reportError && <p role="alert" className="text-sm text-[var(--state-error)] sm:col-span-2">{reportError}</p>}
         </div>
-        
-      </div>
+      </details>
     </div>
   );
 }

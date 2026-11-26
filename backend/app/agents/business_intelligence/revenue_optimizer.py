@@ -44,7 +44,7 @@ class RevenueOptimizer:
                         "monthly_sales": int(sold_qty),
                         "recommendation": (
                             f"Launch 15-20% discount promotion on {item.product.name}. "
-                            f"Estimated additional revenue: ${projected_revenue * 0.3:,.2f}."
+                            f"Estimated additional revenue: INR {projected_revenue * 0.3:,.2f}."
                         ),
                         "potential_revenue": round(projected_revenue * 0.3, 2),
                         "priority": "high" if item.quantity_on_hand > 100 else "medium",
@@ -135,7 +135,7 @@ class RevenueOptimizer:
                             "recommendation": (
                                 f"Transfer {transfer_qty} units of {product.name} from "
                                 f"{max_wh[1]['wh_name']} to {min_wh[1]['wh_name']} "
-                                f"to prevent stockouts and recover ${revenue_uplift:,.2f} in potential sales."
+                                f"to prevent stockouts and recover INR {revenue_uplift:,.2f} in potential sales."
                             ),
                             "potential_revenue": round(revenue_uplift, 2),
                             "priority": "high" if revenue_uplift > 2000 else "medium",
@@ -175,8 +175,8 @@ class RevenueOptimizer:
                     "units_sold_30d": int(units),
                     "recommendation": (
                         f"Consider a strategic 8% price increase on {prod.name} from "
-                        f"${current_price:.2f} to ${proposed_price:.2f}. "
-                        f"High demand supports this: +${additional_rev:,.2f} monthly revenue."
+                        f"INR {current_price:.2f} to INR {proposed_price:.2f}. "
+                        f"High demand supports this: +INR {additional_rev:,.2f} monthly revenue."
                     ),
                     "potential_revenue": round(additional_rev, 2),
                     "priority": "medium",

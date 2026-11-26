@@ -116,7 +116,7 @@ class SaleBase(BaseModel):
     quantity: int
 
 class SaleCreate(SaleBase):
-    pass
+    quantity: int = Field(ge=1, le=2_000_000_000)
 
 class SaleResponse(BaseModel):
     id: int

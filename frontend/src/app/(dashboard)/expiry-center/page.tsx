@@ -194,7 +194,7 @@ export default function ExpiryCenter() {
                           {a.priority_level}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right text-[var(--state-error)] font-mono font-semibold">${a.estimated_loss.toFixed(2)}</td>
+                      <td className="px-4 py-3 text-right text-[var(--state-error)] font-mono font-semibold">₹{a.estimated_loss.toFixed(2)}</td>
                       <td className="px-4 py-3 text-xs text-[var(--text-secondary)] max-w-[200px] truncate" title={a.recommendation}>
                         {a.action_required}: {a.recommendation}
                       </td>

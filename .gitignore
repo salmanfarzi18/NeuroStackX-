@@ -53,6 +53,13 @@ warehouse.db
 backend/warehouse.db
 app.db
 backend/app.db
+*.db-shm
+*.db-wal
+backend/app/vision/captures/
+backend/vision_images/
+backend/reports/
+artifacts/
+.vercel/
 
 # Logs & Temporary Files
 logs/
@@ -86,3 +93,4 @@ desktop.ini
 *.sublime-project
 *.sublime-workspace
 backend/.ultralytics/
+backend/.warehouse-models/

@@ -31,7 +31,7 @@ const links = [
 ];
 
 const number = new Intl.NumberFormat('en');
-const currency = new Intl.NumberFormat('en', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const currency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 const panel = 'rounded-xl border border-[var(--border-app)] bg-[var(--bg-card)] p-5';
 
 function DataStatus({ unavailable }: { unavailable?: boolean }) {
@@ -65,7 +65,14 @@ export default function DashboardPage() {
   return (
     <section className="space-y-6 pb-8">
       <header className="flex flex-wrap items-end justify-between gap-4 pb-1">
-        <div><h2 className="text-3xl font-semibold tracking-tight">Operational overview</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">Review recorded stock, movement, and decisions that need attention.</p></div>
+        <div>
+          <h2 className="text-3xl font-semibold tracking-tight">Operational overview</h2>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            {process.env.NEXT_PUBLIC_WAREHOUSE_DEMO === 'true'
+              ? 'Chennai quick-commerce demo · Sample warehouse records in INR'
+              : 'Review recorded stock, movement, and decisions that need attention.'}
+          </p>
+        </div>
         <button type="button" className="rounded-lg border border-[var(--border-app)] bg-[var(--bg-card)] px-4 py-2 text-sm" onClick={() => setVersion(version + 1)}>Refresh data</button>
       </header>
 

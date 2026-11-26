@@ -2,7 +2,8 @@ from argparse import ArgumentParser
 
 from sqlalchemy import inspect
 
-from app.main import Base, engine
+from app.core.database import Base, engine
+from app.models import eb_models  # Register Executive Brain models.
 from app.models.models import BrowserSession, PasswordReset, PublicInquiry
 
 

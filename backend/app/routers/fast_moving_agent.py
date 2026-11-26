@@ -55,16 +55,13 @@ def get_stockout_risk(
     service = FastMovingAgentService(db)
     return service.get_stockout_predictions()
 
-@router.get("/statistics", response_model=FastMovingStatisticResponse)
+@router.get("/statistics", response_model=FastMovingStatisticResponse | None)
 def get_statistics(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     service = FastMovingAgentService(db)
-    stat = service.get_statistics()
-    if not stat:
-        raise HTTPException(status_code=404, detail="No statistics found.")
-    return stat
+    return service.get_statistics()
 
 @router.get("/product/{product_id}", response_model=FastMovingAssessmentResponse)
 def get_product_assessment(

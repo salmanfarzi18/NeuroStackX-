@@ -13,7 +13,7 @@ router = APIRouter(prefix="/api/v1/executive-brain", tags=["reflection"])
 class ReflectRequest(BaseModel):
     execution_id: str
 
-@router.post("/reflect", status_code=status.HTTP_201_CREATED)
+@router.post("/reflection", status_code=status.HTTP_201_CREATED)
 def trigger_reflection(request: ReflectRequest, db: Session = Depends(get_db)):
     """Triggers the Reflection Engine on a completed execution."""
     reflection_id = ReflectionEngine.reflect(request.execution_id, db)

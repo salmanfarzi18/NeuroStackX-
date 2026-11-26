@@ -50,7 +50,7 @@ class ExplainabilityEngine:
             )
         elif type_lower == "financial":
             rationale = (
-                f"Gross Profit forecast of ${predicted_value:,.2f} incorporates the expected sales revenue minus "
+                f"Gross Profit forecast of INR {predicted_value:,.2f} incorporates the expected sales revenue minus "
                 f"calculated procurement expenses and baseline operational overhead."
             )
         elif type_lower == "warehouse":

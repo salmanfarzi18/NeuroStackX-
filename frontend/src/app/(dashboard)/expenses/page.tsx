@@ -79,7 +79,7 @@ export default function ExpensesPage() {
         amount: parseFloat(amount),
         description
       });
-      success(`Expense successfully logged: $${parseFloat(amount).toFixed(2)} under ${category}`);
+      success(`Expense successfully logged: ₹${parseFloat(amount).toFixed(2)} under ${category}`);
       setModalOpen(false);
       fetchExpenses();
     } catch (err: any) {
@@ -156,7 +156,7 @@ export default function ExpensesPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-5">
         <div className="glass-card p-5">
           <span className="text-[11px] text-[var(--text-secondary)] font-bold uppercase tracking-wider block">Total Period Expenses</span>
-          <h4 className="text-2xl font-black text-[var(--text-primary)] mt-1.5 font-mono">${totalExpensesSum.toFixed(2)}</h4>
+          <h4 className="text-2xl font-black text-[var(--text-primary)] mt-1.5 font-mono">₹{totalExpensesSum.toFixed(2)}</h4>
         </div>
         <div className="glass-card p-5">
           <span className="text-[11px] text-[var(--text-secondary)] font-bold uppercase tracking-wider block">Rent & Lease Allocation</span>
@@ -207,7 +207,7 @@ export default function ExpensesPage() {
                 <Tooltip 
                   contentStyle={chartTheme.tooltipStyle}
                   itemStyle={chartTheme.tooltipItemStyle}
-                  formatter={(value: any) => `$${Number(value).toFixed(2)}`}
+                  formatter={(value: any) => `₹${Number(value).toFixed(2)}`}
                 />
                 <Legend verticalAlign="middle" align="right" layout="vertical" iconType="circle" wrapperStyle={chartTheme.legendStyle} />
               </PieChart>
@@ -292,7 +292,7 @@ export default function ExpensesPage() {
                           {exp.category}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 font-semibold font-mono text-[var(--state-error)]">${parseFloat(exp.amount).toFixed(2)}</td>
+                      <td className="py-3.5 px-4 font-semibold font-mono text-[var(--state-error)]">₹{parseFloat(exp.amount).toFixed(2)}</td>
                       <td className="py-3.5 px-4 text-[var(--text-secondary)] max-w-sm truncate">{exp.description || 'No description provided.'}</td>
                       <td className="py-3.5 px-4 text-right text-[var(--text-secondary)]">
                         <div className="flex items-center justify-end gap-1.5">
@@ -360,7 +360,7 @@ export default function ExpensesPage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1.5">Amount Incurred ($) *</label>
+                <label className="block text-[11px] font-bold text-[var(--text-secondary)] uppercase tracking-wide mb-1.5">Amount Incurred (₹) *</label>
                 <input
                   type="number"
                   step="0.01"

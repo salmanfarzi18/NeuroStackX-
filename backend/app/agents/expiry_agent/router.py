@@ -41,13 +41,10 @@ def get_expired_inventory(db: Session = Depends(get_db)):
     service = ExpiryAgentService(db)
     return service.get_expired()
 
-@router.get("/statistics", response_model=ExpiryStatisticResponse)
+@router.get("/statistics", response_model=ExpiryStatisticResponse | None)
 def get_expiry_statistics(db: Session = Depends(get_db)):
     service = ExpiryAgentService(db)
-    stats = service.get_latest_statistics()
-    if not stats:
-        raise HTTPException(status_code=404, detail="No statistics found.")
-    return stats
+    return service.get_latest_statistics()
 
 @router.get("/product/{id}", response_model=List[ExpiryAssessmentResponse])
 def get_product_assessments(id: int, db: Session = Depends(get_db)):

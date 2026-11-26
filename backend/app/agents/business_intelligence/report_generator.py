@@ -58,13 +58,13 @@ class ReportGenerator:
             f"**Period:** {period_start.strftime('%Y-%m-%d')} to {period_end.strftime('%Y-%m-%d')}",
             "",
             "## Financial Summary",
-            f"- Revenue: ${financial_summary['revenue']:,.2f}",
-            f"- Gross Profit: ${financial_summary['gross_profit']:,.2f}",
-            f"- Net Profit: ${financial_summary['net_profit']:,.2f}",
+            f"- Revenue: INR {financial_summary['revenue']:,.2f}",
+            f"- Gross Profit: INR {financial_summary['gross_profit']:,.2f}",
+            f"- Net Profit: INR {financial_summary['net_profit']:,.2f}",
             f"- Gross Margin: {financial_summary['gross_margin_pct']:.1f}%",
             f"- Net Margin: {financial_summary['net_margin_pct']:.1f}%",
-            f"- Inventory Value: ${financial_summary['inventory_value']:,.2f}",
-            f"- Cash Flow: ${financial_summary['cash_flow']:,.2f}",
+            f"- Inventory Value: INR {financial_summary['inventory_value']:,.2f}",
+            f"- Cash Flow: INR {financial_summary['cash_flow']:,.2f}",
             "",
             "## Key Performance Indicators",
             *[f"- {k['name']}: {k['value']} {k['unit']}" for k in kpi_list[:10]],
@@ -106,8 +106,8 @@ class ReportGenerator:
         for name, value in snapshot.items():
             lines.append(f'"{name}",{value},')
         fin = report.get("financial_summary", {})
-        lines.append(f'"Revenue",{fin.get("revenue", 0)},USD')
-        lines.append(f'"Net Profit",{fin.get("net_profit", 0)},USD')
+        lines.append(f'"Revenue",{fin.get("revenue", 0)},INR')
+        lines.append(f'"Net Profit",{fin.get("net_profit", 0)},INR')
         lines.append(f'"Gross Margin",{fin.get("gross_margin_pct", 0)},%')
         return "\n".join(lines)
 

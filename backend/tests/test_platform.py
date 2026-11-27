@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -14,6 +15,7 @@ from app.core.database import Base, get_db
 from app.core.security import get_password_hash
 from app.main import app
 from app.models.models import Expense, Forecast, Inventory, InventoryRegistrationLog, PasswordReset, Product, ProductBatch, PublicInquiry, RackProduct, Sale, Supplier, User, WarehouseIncident, WarehouseRack
+from app.routers.auth import TELEMETRY_PROTOCOL
 from app.services.warehouse_assistant import WarehouseQuery, query_warehouse
 
 ORIGIN = {"Origin": "http://localhost:3000"}
@@ -77,6 +79,28 @@ class PlatformTest(unittest.TestCase):
         for endpoint in ("/api/dashboard/summary", "/api/vision/status", "/api/enterprise/health"):
             with self.subTest(endpoint=endpoint):
                 self.assertEqual(self.client.get(endpoint).status_code, 401)
+
+    def test_telemetry_ticket_is_origin_checked_and_revoked_with_session(self):
+        self.assertEqual(self.client.post("/api/auth/socket-ticket", headers=ORIGIN).status_code, 401)
+        self.assertEqual(self.login().status_code, 200)
+        self.assertEqual(self.client.post("/api/auth/socket-ticket").status_code, 403)
+        result = self.client.post("/api/auth/socket-ticket", headers=ORIGIN)
+        self.assertEqual(result.status_code, 200)
+        ticket = result.json()["ticket"]
+        session_cookie = f"neurostack_session={self.client.cookies['neurostack_session']}"
+        self.client.cookies.clear()
+        self.assertEqual(self.client.get("/api/auth/me", headers={"Authorization": f"Bearer {ticket}"}).status_code, 401)
+        with self.client.websocket_connect("/api/iot/ws", headers=ORIGIN, subprotocols=[TELEMETRY_PROTOCOL, ticket]) as socket:
+            self.assertEqual(socket.accepted_subprotocol, TELEMETRY_PROTOCOL)
+            socket.send_text("ping")
+            self.assertEqual(socket.receive_text(), "pong")
+        with self.assertRaises(WebSocketDisconnect):
+            with self.client.websocket_connect("/api/iot/ws", subprotocols=[TELEMETRY_PROTOCOL, ticket]):
+                self.fail("The socket accepted a request without an allowed origin.")
+        self.assertEqual(self.client.post("/api/auth/logout", headers={**ORIGIN, "Cookie": session_cookie}).status_code, 204)
+        with self.assertRaises(WebSocketDisconnect):
+            with self.client.websocket_connect("/api/iot/ws", headers=ORIGIN, subprotocols=[TELEMETRY_PROTOCOL, ticket]):
+                self.fail("The socket accepted a revoked session.")
 
     def test_agent_statistics_are_empty_before_the_first_run(self):
         self.assertEqual(self.login().status_code, 200)

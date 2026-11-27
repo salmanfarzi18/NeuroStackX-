@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../../../lib/api';
-import { warehouseSocketUrl } from '../../../lib/api-origin';
+import { openWarehouseSocket } from '../../../lib/api-origin';
 import { useAuthStore } from '../../../store/auth';
 import { useToast } from '../../../components/ui/toast';
 import { useChartTheme } from '../../../components/ui/chart-theme';
@@ -330,9 +330,18 @@ export default function WarehouseTwinDashboard() {
   useEffect(() => {
     let ws: WebSocket | null = null;
     let isMounted = true;
+    const controller = new AbortController();
 
-    try {
-      ws = new WebSocket(warehouseSocketUrl());
+    const connect = async () => {
+      try {
+        ws = await openWarehouseSocket('iot', controller.signal);
+      } catch {
+        return;
+      }
+      if (!isMounted) {
+        ws.close();
+        return;
+      }
 
       ws.onopen = () => {
         // Connected to IoT WebSocket stream
@@ -427,15 +436,13 @@ export default function WarehouseTwinDashboard() {
       ws.onerror = () => {
         // graceful offline fallback
       };
-    } catch (e) {
-      // ignore
-    }
+    };
+    void connect();
 
     return () => {
       isMounted = false;
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.close();
-      }
+      controller.abort();
+      ws?.close();
     };
   }, [showError]);
 

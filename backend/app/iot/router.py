@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from datetime import datetime
@@ -23,6 +24,7 @@ from app.iot.simulation_engine import SimulationEngine
 from app.iot.replay_engine import ReplayEngine
 from app.iot.analytics_engine import compute_iot_statistics
 from app.iot.diagnostics import resolve_hardware_alert
+from app.routers.auth import verify_telemetry_session
 
 logger = logging.getLogger("iot_router")
 
@@ -355,16 +357,27 @@ def generate_snapshot_stats(db: Session = Depends(get_db)):
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     """Real-time WebSocket event gateway for the frontend Dashboard."""
-    await manager.connect(websocket)
+    session_id, user_id, protocol = websocket.state.socket_auth
+    await manager.connect(websocket, protocol)
+    clock = asyncio.get_running_loop()
+    verify_at = clock.time() + 30
     try:
-        # Keep connection alive, listen for any messages (e.g. client heartbeats/pings)
         while True:
-            data = await websocket.receive_text()
-            # Respond to ping to keep alive
+            now = clock.time()
+            if now >= verify_at:
+                await asyncio.to_thread(verify_telemetry_session, user_id, session_id)
+                verify_at = now + 30
+            try:
+                data = await asyncio.wait_for(websocket.receive_text(), timeout=max(.01, verify_at - now))
+            except TimeoutError:
+                continue
             if data == "ping":
                 await websocket.send_text("pong")
     except WebSocketDisconnect:
-        manager.disconnect(websocket)
+        pass
+    except HTTPException:
+        await websocket.close(code=1008)
     except Exception as e:
         logger.error(f"WebSocket connection error: {e}")
+    finally:
         manager.disconnect(websocket)

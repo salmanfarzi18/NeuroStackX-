@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../../../lib/api';
-import { warehouseSocketUrl } from '../../../lib/api-origin';
+import { openWarehouseSocket } from '../../../lib/api-origin';
 import { useAuthStore } from '../../../store/auth';
 import { useToast } from '../../../components/ui/toast';
 import { useChartTheme } from '../../../components/ui/chart-theme';
@@ -199,15 +199,30 @@ export default function IoTCommandCenter() {
   }, []);
 
   // 2. Connect to real-time WebSockets
-  const connectWebSocket = useCallback(() => {
+  const connectWebSocket = useCallback(async function connect(signal: AbortSignal) {
+    if (signal.aborted) return;
     if (socketRef.current) {
       socketRef.current.onclose = null;
       socketRef.current.onerror = null;
       socketRef.current.close();
     }
 
-    
-    const socket = new WebSocket(warehouseSocketUrl());
+    const retry = () => {
+      if (signal.aborted) return;
+      setWsConnected(false);
+      setTimeout(() => void connect(signal), 5000);
+    };
+    let socket: WebSocket;
+    try {
+      socket = await openWarehouseSocket('iot', signal);
+    } catch {
+      retry();
+      return;
+    }
+    if (signal.aborted) {
+      socket.close();
+      return;
+    }
     socketRef.current = socket;
 
     socket.onopen = () => {
@@ -302,11 +317,7 @@ export default function IoTCommandCenter() {
       }
     };
 
-    socket.onclose = () => {
-      setWsConnected(false);
-      logger_info("WebSocket disconnected, retrying in 5 seconds...");
-      setTimeout(connectWebSocket, 5000);
-    };
+    socket.onclose = retry;
 
     socket.onerror = (err) => {
       console.warn("WebSocket error:", err);
@@ -319,10 +330,12 @@ export default function IoTCommandCenter() {
   }
 
   useEffect(() => {
+    const controller = new AbortController();
     fetchData();
-    connectWebSocket();
+    void connectWebSocket(controller.signal);
 
     return () => {
+      controller.abort();
       if (socketRef.current) {
         socketRef.current.onclose = null;
         socketRef.current.onerror = null;

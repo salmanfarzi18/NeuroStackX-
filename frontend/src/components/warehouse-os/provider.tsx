@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { fetchAPI } from '@/lib/api';
+import { openWarehouseSocket } from '@/lib/api-origin';
 import { useAuthStore } from '@/store/auth';
 import type { WarehouseSnapshot } from './types';
 
@@ -25,6 +26,7 @@ export function WarehouseOSProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const controller = new AbortController();
     let closed = false;
     let ws: WebSocket | null = null;
     let reconnect: ReturnType<typeof setTimeout> | undefined;
@@ -47,11 +49,24 @@ export function WarehouseOSProvider({ children }: { children: ReactNode }) {
         polling = false;
       }
     }
-    function connect() {
+    function scheduleReconnect() {
       if (closed) return;
-      const target = new URL('/ws/telemetry', window.location.href);
-      target.protocol = target.protocol === 'https:' ? 'wss:' : 'ws:';
-      ws = new WebSocket(target);
+      received = false;
+      void pull();
+      reconnect = setTimeout(connect, Math.min(8000, 1250 * 2 ** retries++));
+    }
+    async function connect() {
+      if (closed) return;
+      try {
+        ws = await openWarehouseSocket('telemetry', controller.signal);
+      } catch {
+        scheduleReconnect();
+        return;
+      }
+      if (closed) {
+        ws.close();
+        return;
+      }
       ws.onmessage = event => {
         if (closed) return;
         try {
@@ -67,14 +82,9 @@ export function WarehouseOSProvider({ children }: { children: ReactNode }) {
           ws?.close();
         }
       };
-      ws.onclose = () => {
-        if (closed) return;
-        received = false;
-        void pull();
-        reconnect = setTimeout(connect, Math.min(8000, 1250 * 2 ** retries++));
-      };
+      ws.onclose = scheduleReconnect;
     }
-    connect();
+    void connect();
     void pull();
     const poll = setInterval(pull, 4500);
     const heartbeat = setInterval(() => {
@@ -85,6 +95,7 @@ export function WarehouseOSProvider({ children }: { children: ReactNode }) {
     }, 6000);
     return () => {
       closed = true;
+      controller.abort();
       clearInterval(poll);
       clearInterval(heartbeat);
       clearTimeout(reconnect);

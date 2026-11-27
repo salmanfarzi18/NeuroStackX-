@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from jose import jwt, JWTError
 from starlette.requests import HTTPConnection
 
-from app.core.database import get_db
+from app.core.database import SessionLocal, get_db
 from app.core.config import settings
 from app.core.security import verify_password, get_password_hash, create_access_token
 from app.core.rate_limit import limit_requests
@@ -21,10 +21,15 @@ from app.services.recovery_email import recovery_mail_configured, send_password_
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 SESSION_COOKIE = "neurostack_session"
+TELEMETRY_PROTOCOL = "neurostack.telemetry.v1"
 _DUMMY_PASSWORD_HASH = get_password_hash("dummy-password-only-for-timing")
 
 # Dependency to get current user
 def get_current_user(request: HTTPConnection, db: Session = Depends(get_db)) -> models.User:
+    return get_authenticated_session(request, db)[0]
+
+
+def get_authenticated_session(request: HTTPConnection, db: Session):
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -49,9 +54,13 @@ def get_current_user(request: HTTPConnection, db: Session = Depends(get_db)) -> 
         raise credentials_exception
     session_id = payload.get("jti")
     session = db.get(models.BrowserSession, session_id) if session_id else None
-    if session is None or session.user_id != user.id or session.expires_at <= utc_now():
+    if not is_active_session(session, user.id):
         raise credentials_exception
-    return user
+    return user, session
+
+
+def is_active_session(session, user_id: int) -> bool:
+    return session is not None and session.user_id == user_id and session.expires_at > utc_now()
 
 
 def utc_now():
@@ -63,11 +72,49 @@ def require_browser_origin(request: HTTPConnection):
         raise HTTPException(status_code=403, detail="This action must come from the NeuroStack site.")
 
 
+@router.post("/socket-ticket")
+def issue_socket_ticket(request: Request, db: Session = Depends(get_db)):
+    require_browser_origin(request)
+    user, session = get_authenticated_session(request, db)
+    expires = min(session.expires_at, utc_now() + timedelta(seconds=30))
+    payload = {"sub": str(user.id), "jti": session.id, "aud": TELEMETRY_PROTOCOL,
+               "exp": expires.replace(tzinfo=timezone.utc)}
+    return {"ticket": jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)}
+
+
+def authenticate_socket(request: HTTPConnection, db: Session):
+    require_browser_origin(request)
+    protocols = request.scope.get("subprotocols", [])
+    if TELEMETRY_PROTOCOL not in protocols:
+        user, session = get_authenticated_session(request, db)
+        return user, session.id, None
+    try:
+        if len(protocols) != 2 or protocols[0] != TELEMETRY_PROTOCOL:
+            raise ValueError("Unexpected telemetry protocols")
+        payload = jwt.decode(protocols[1], settings.SECRET_KEY, algorithms=[settings.ALGORITHM],
+                             audience=TELEMETRY_PROTOCOL, options={"require_exp": True, "require_aud": True})
+        user_id = int(payload["sub"])
+        session = db.get(models.BrowserSession, payload["jti"])
+        user = db.get(models.User, user_id) if is_active_session(session, user_id) else None
+    except (JWTError, KeyError, TypeError, ValueError) as error:
+        raise HTTPException(status_code=401, detail="Invalid telemetry ticket.") from error
+    if user is None:
+        raise HTTPException(status_code=401, detail="Telemetry session expired.")
+    return user, session.id, TELEMETRY_PROTOCOL
+
+
+def verify_telemetry_session(user_id: int, session_id: str):
+    with SessionLocal() as db:
+        if not is_active_session(db.get(models.BrowserSession, session_id), user_id):
+            raise HTTPException(status_code=401, detail="Telemetry session expired.")
+
+
 def authorize_workspace(request: HTTPConnection, db: Session = Depends(get_db)):
     if request.scope["type"] == "websocket":
         try:
-            require_browser_origin(request)
-            return get_current_user(request, db)
+            user, session_id, protocol = authenticate_socket(request, db)
+            request.state.socket_auth = (session_id, user.id, protocol)
+            return user
         except HTTPException as error:
             raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION) from error
 

@@ -10,7 +10,7 @@ from fastapi import APIRouter, File, Header, HTTPException, UploadFile, WebSocke
 from pydantic import BaseModel, Field
 
 from app.core.database import SessionLocal
-from app.routers.auth import get_current_user, require_browser_origin
+from app.routers.auth import authenticate_socket, verify_telemetry_session
 
 from .engine import (
     POLICIES, TERMINAL, TICK_SECONDS, apply_scenario, local_day, receive_cycle, record,
@@ -180,19 +180,19 @@ async def inspect_image(image: Annotated[UploadFile, File()]):
         raise HTTPException(status_code=503, detail=str(error)) from error
 
 
-def authenticate_socket(websocket):
+def open_telemetry_session(websocket):
     with SessionLocal() as db:
-        require_browser_origin(websocket)
-        get_current_user(websocket, db)
+        user, session_id, protocol = authenticate_socket(websocket, db)
+        return user.id, session_id, protocol
 
 
 async def telemetry(websocket: WebSocket):
     try:
-        await asyncio.to_thread(authenticate_socket, websocket)
+        user_id, session_id, protocol = await asyncio.to_thread(open_telemetry_session, websocket)
     except HTTPException:
         await websocket.close(code=1008)
         return
-    await websocket.accept()
+    await websocket.accept(subprotocol=protocol)
     event_clock = asyncio.get_running_loop()
     authenticated = event_clock.time()
     next_snapshot = authenticated
@@ -200,7 +200,7 @@ async def telemetry(websocket: WebSocket):
         while True:
             now = event_clock.time()
             if now - authenticated >= 30:
-                await asyncio.to_thread(authenticate_socket, websocket)
+                await asyncio.to_thread(verify_telemetry_session, user_id, session_id)
                 authenticated = now
             if now >= next_snapshot:
                 await websocket.send_json({"type": "snapshot", **snapshot(await warehouse_store.read(), utc_now())})

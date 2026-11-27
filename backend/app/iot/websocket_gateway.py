@@ -12,8 +12,8 @@ class ConnectionManager:
         self.active_connections: List[WebSocket] = []
         self.loop = None
 
-    async def connect(self, websocket: WebSocket):
-        await websocket.accept()
+    async def connect(self, websocket: WebSocket, protocol: str | None = None):
+        await websocket.accept(subprotocol=protocol)
         self.active_connections.append(websocket)
         # Capture the active event loop to allow thread-safe scheduling from background threads
         try:

@@ -10,4 +10,6 @@ frontend
 **/*.db-*
 backend/app/vision/captures
 backend/reports
+scratch
+backend/scratch
 docs

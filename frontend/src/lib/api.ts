@@ -22,6 +22,9 @@ export async function fetchAPI(endpoint: string, options: RequestInit = {}) {
       cache: 'no-store',
     });
   } catch (error) {
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      throw new ApiError('The server took too long to respond. Please try again.', 504);
+    }
     console.warn(`[API] Network error on ${endpoint}. Backend may be offline or starting up.`);
     throw new ApiError('The workspace service is unreachable. Try again in a moment.');
   }
@@ -65,6 +68,7 @@ export const api_base = {
       const user = await fetchAPI('/auth/session', {
         method: 'POST',
         body: JSON.stringify({ username, password }),
+        signal: AbortSignal.timeout(6000),
       });
       useAuthStore.getState().setUser(user);
       return user;

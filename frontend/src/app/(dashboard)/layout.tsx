@@ -28,7 +28,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <main className="p-8">
         <h1 className="text-2xl">Workspace temporarily unavailable</h1>
         <p className="mt-3">We couldn’t verify your session. Try opening the workspace again shortly.</p>
-        <Link href="/" className="mt-5 inline-block underline">Return to the website</Link>
+        <form method="get" className="mt-5">
+          <button type="submit" className="underline">Try again</button>
+        </form>
+        <Link href="/platform" className="mt-3 inline-block underline">View the public site</Link>
       </main>
     );
   }

@@ -202,6 +202,17 @@ class PlatformTest(unittest.TestCase):
         self.assertIn("48 units on hand", result["text"])
         self.assertIn("12 units · batch AUDIT-JIM-1", result["text"])
         self.assertIn("35 units over 7 days", result["text"])
+        inline_window = "How many Jim Jam biscuits are in stock, when do they expire, and what's the 5-day demand?"
+        inline_result = self.client.post("/api/ai/chat", headers=ORIGIN, json={
+            "message": inline_window, "mode": "warehouse",
+        }).json()
+        self.assertEqual(inline_result["sources"], result["sources"])
+        self.assertIn("25 units over 5 days", inline_result["text"])
+        detail = self.client.post("/api/ai/chat", headers=ORIGIN, json={
+            "message": "Explain it in detail", "mode": "warehouse",
+            "history": [{"role": "user", "content": inline_window}, {"role": "assistant", "content": inline_result["text"]}],
+        }).json()
+        self.assertIn("Jim Jam biscuits", detail["text"])
         follow_up = self.client.post("/api/ai/chat", headers=ORIGIN, json={
             "message": "Will the first batch sell before it expires?",
             "history": [{"role": "user", "content": question}, {"role": "assistant", "content": result["text"]}],

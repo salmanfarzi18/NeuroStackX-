@@ -30,7 +30,7 @@ REPHRASE = re.compile(r"^\s*(?:i (?:didn['’]?t|don['’]?t) (?:get|understand)
 FINANCIAL_REPORT = re.compile(r"\b(?:financial|finacial)\s+(?:document|report|statement|summary)\b", re.I)
 DETAIL_REQUEST = re.compile(
     r"^\s*(?:i (?:need|want) (?:it )?(?:in )?detail(?:s|ed)?|(?:show (?:me )?)?more details?|"
-    r"(?:explain|expand on) (?:it|that|this)|(?:give me )?(?:more detail|an action plan)|"
+    r"(?:explain|expand on) (?:it|that|this)(?: in detail)?|(?:give me )?(?:more detail|an action plan)|"
     r"what should (?:i|we) do(?: next)?|why(?: is that)?|(?:how (?:do|can) (?:i|we) )?(?:fix|solve) (?:it|that|this))[.!?\s]*$",
     re.I,
 )
@@ -40,6 +40,7 @@ DIAGNOSE = re.compile(
     re.I,
 )
 WORDS = re.compile(r"[a-z0-9]+", re.I)
+FORECAST_PERIOD = re.compile(r"\b(?:(?:next|for)\s+(\d{1,4})\s+days?|(\d{1,4})[-\s]+day(?=\s+demand\b|\s+forecast\b))\b", re.I)
 IGNORED = set("""
     a about across all also amount an and are available batch batches before best by can check count could current currently
     date dates day days do does earliest executive expire expires expired expiring expiry expiration expries explain for forecast
@@ -59,7 +60,7 @@ def reply(text: str, *sources: str) -> dict:
 
 def terms(question: str) -> list[str]:
     question = re.sub(r"\bjim[\s-]+jam\b", "jimjam", question, flags=re.I)
-    question = re.sub(r"\b(?:next|for)\s+\d{1,4}\s+days?\b", "", question, flags=re.I)
+    question = FORECAST_PERIOD.sub("", question)
     return [word for word in WORDS.findall(question.lower()) if word not in IGNORED][:12]
 
 
@@ -81,9 +82,9 @@ def lookup_products(db: Session, words: list[str]) -> list[Product]:
 
 
 def forecast_window(question: str) -> int:
-    match = re.search(r"\b(?:next|for)\s+(\d{1,4})\s+days?\b", question, re.I)
+    match = FORECAST_PERIOD.search(question)
     if match:
-        return int(match.group(1))
+        return int(match[1] or match[2])
     if re.search(r"\b(?:today|tomorrow)\b", question, re.I):
         return 1
     return 30 if re.search(r"\bnext month\b", question, re.I) else 7

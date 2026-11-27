@@ -1,5 +1,4 @@
 import os
-from ultralytics import YOLO
 
 class YoloService:
     def __init__(self):
@@ -11,6 +10,8 @@ class YoloService:
         if not os.path.exists(self.model_path):
             return False
         if self.model is None:
+            from ultralytics import YOLO
+
             self.model = YOLO(self.model_path)
         return True
 

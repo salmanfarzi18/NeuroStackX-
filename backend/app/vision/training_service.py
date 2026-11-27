@@ -1,7 +1,6 @@
 import os
 import yaml
 from datetime import datetime
-from ultralytics import YOLO
 
 class TrainingService:
     def __init__(self):
@@ -58,6 +57,8 @@ class TrainingService:
             self.status["dataset_size"] = self.count_dataset_images()
 
             # Load a pre-trained YOLOv8n model
+            from ultralytics import YOLO
+
             model = YOLO("yolov8n.pt")
             
             # Train the model

@@ -1,5 +1,5 @@
 import { useAuthStore } from '../store/auth';
-import { apiBaseUrl } from './api-origin';
+import { apiBaseUrl, WORKSPACE_AUTH_TIMEOUT_MS } from './api-origin';
 
 export class ApiError extends Error {
   constructor(message: string, readonly status?: number) {
@@ -68,7 +68,7 @@ export const api_base = {
       const user = await fetchAPI('/auth/session', {
         method: 'POST',
         body: JSON.stringify({ username, password }),
-        signal: AbortSignal.timeout(6000),
+        signal: AbortSignal.timeout(WORKSPACE_AUTH_TIMEOUT_MS),
       });
       useAuthStore.getState().setUser(user);
       return user;

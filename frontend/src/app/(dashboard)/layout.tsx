@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import { WORKSPACE_AUTH_TIMEOUT_MS } from '../../lib/api-origin';
 import type { WorkspaceUser } from '../../store/auth';
 import WorkspaceShell from './workspace-shell';
 
@@ -17,7 +18,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     response = await fetch(backend + '/auth/me', {
       headers: { Cookie: `neurostack_session=${encodeURIComponent(cookie.value)}` },
       cache: 'no-store',
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(WORKSPACE_AUTH_TIMEOUT_MS),
     });
   } catch {
     // A backend outage must not display protected content.

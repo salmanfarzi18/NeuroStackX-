@@ -1,3 +1,6 @@
+// A cloud API instance can take longer to start after a period without traffic.
+export const WORKSPACE_AUTH_TIMEOUT_MS = 20_000;
+
 export function apiBaseUrl(): string {
   return '/service';
 }

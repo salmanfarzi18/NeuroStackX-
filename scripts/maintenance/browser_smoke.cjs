@@ -27,7 +27,7 @@ async function main() {
     const pageErrors = [];
     desktop.on('pageerror', error => pageErrors.push(error.message));
     await desktop.goto(baseURL);
-    await desktop.getByRole('heading', { name: 'Intelligence. Connected.' }).waitFor();
+    await desktop.getByRole('heading', { name: /From receiving\s*to dispatch\./ }).waitFor();
     await desktop.locator('.ns-tour-poster').evaluate(img => img.decode());
     await desktop.screenshot({ path: path.join(output, 'homepage-desktop.png'), fullPage: true, animations: 'disabled' });
     const desktopLoad = await desktop.evaluate(() => window.neuroLoadMetrics);

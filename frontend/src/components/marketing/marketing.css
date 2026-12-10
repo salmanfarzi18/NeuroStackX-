@@ -10,6 +10,19 @@
 .ns-access :is(a, button, input):focus-visible { outline: 2px solid var(--ns-cyan); outline-offset: 5px; }
 .ns-site a, .ns-access a { text-decoration: none; }
 .ns-container { width: min(100% - 104px, 1320px); margin-inline: auto; }
+.ns-review-example { background: #111a29; border-block: 1px solid #263752; }
+.ns-review-example-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .84fr); align-items: center; gap: clamp(28px, 7vw, 104px); }
+.ns-review-intro h2 { max-width: 13ch; font-size: clamp(36px, 5.5vw, 76px); line-height: .99; letter-spacing: -.065em; }
+.ns-review-intro p { max-width: 31rem; margin-block: 20px; color: #bdcbe2; line-height: 1.65; }
+.ns-review-intro a { display: inline-flex; gap: 8px; align-items: center; color: #b9ccff; text-decoration: underline; text-underline-offset: 4px; }
+.ns-review-card { margin: 0; min-width: 0; padding: clamp(16px, 3.2vw, 36px); background: #0c1423; border: 1px solid #344766; border-radius: 18px; }
+.ns-review-card figcaption { color: #e7efff; font-weight: 650; margin-bottom: 16px; }
+.ns-review-card dl > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding-block: 12px; border-top: 1px solid #283953; }
+.ns-review-card dt { color: #e0e9fc; }
+.ns-review-card dd { margin: 0; color: #bdcbe2; }
+.ns-review-card p { display: grid; gap: 3px; margin: 10px 0 0; padding: 14px; background: #10302e; color: #a7efdd; border-radius: 8px; }
+.ns-review-card p span { color: #d3e9e7; font-size: .875rem; }
+@media (max-width: 760px) { .ns-review-example-grid { grid-template-columns: minmax(0, 1fr); } }
 .ns-skip { position: absolute; z-index: 20; top: 8px; left: 8px; transform: translateY(-150%); background: white; color: black; padding: 12px; }
 .ns-skip:focus { transform: translateY(0); }
 .ns-header { position: relative; z-index: 4; border-bottom: 1px solid var(--ns-line); background: #0a0d15; }

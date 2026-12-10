@@ -98,8 +98,8 @@ export function WarehouseTour() {
     <div className="ns-container ns-tour">
       <section className="ns-tour-hero" id="warehouse-overview" ref={element=>{sections.current[0]=element;}} aria-labelledby="hero-heading">
         <p className="ns-kicker"><span aria-hidden="true" /> NeuroStackX OS</p>
-        <h1 id="hero-heading">Intelligence.<br/><em>Connected.</em></h1>
-        <p className="ns-tour-lead">Walk the warehouse floor from receiving to dispatch. See how vision, forecasts and a digital twin work together.</p>
+        <h1 id="hero-heading">From receiving<br/><em>to dispatch.</em></h1>
+        <p className="ns-tour-lead">NeuroStackX is a warehouse management demo. Follow a batch from its first scan to dispatch, and see how inventory records, demand forecasts and a 3D simulator guide each step.</p>
         <div className="ns-tour-actions">
           <a className="ns-button ns-tour-primary" href="#how-it-works">Explore the 3D tour <ArrowDown size={18} aria-hidden="true" /></a>
           <Link className="ns-button ns-tour-secondary" href="/request-demo">Request demo <ArrowUpRight size={16} aria-hidden="true" /></Link>

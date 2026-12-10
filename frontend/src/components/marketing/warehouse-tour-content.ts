@@ -5,7 +5,7 @@ export const chapters = [
     id: 'receiving',
     label: 'Receiving',
     title: 'Every pallet tells a story.',
-    description: 'At the receiving dock, YOLO11 identifies objects and EasyOCR reads labels. The receiving workflow checks the SKU, batch and expiry date before the stock moves onto the floor.',
+    description: 'At the receiving dock, YOLO identifies objects and EasyOCR reads labels. The receiving workflow checks the SKU, batch and expiry date before the stock moves onto the floor.',
     detail: 'What we built',
     implementation: 'Photo analysis and barcode lookup feed batch validation. Lots that fail receiving checks go on hold.',
     color: '#ffba78',

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowDown, ArrowRight, Boxes, BrainCircuit, ScanLine } from 'lucide-react';
+import { ArrowDown, ArrowRight, Boxes, BrainCircuit, Download, ScanLine } from 'lucide-react';
 import { SiteFrame } from '../components/marketing/site-chrome';
 import { WarehouseTour } from '../components/marketing/warehouse-tour';
 
@@ -52,6 +52,13 @@ export default function Home() {
               </li>
             ))}
           </ol>
+          <aside className="ns-home-dataset" aria-labelledby="home-dataset-heading">
+            <div>
+              <h3 id="home-dataset-heading">Chennai quick-commerce demo data</h3>
+              <p>Explore 36 sample products across three fictional dark stores, with stock, batch expiry, sales and forecast records.</p>
+            </div>
+            <a className="ns-button ns-button-outline" href="/chennai-demo-dataset.zip" download>Download sample CSVs <Download size={16} aria-hidden="true" /></a>
+          </aside>
         </section>
         <section className="ns-home-close" aria-labelledby="home-close-heading">
           <div className="ns-home-wrap">

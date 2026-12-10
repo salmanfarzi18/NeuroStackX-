@@ -153,6 +153,10 @@
 .ns-home-layers h3 { font-size: clamp(19px, 2vw, 25px); font-weight: 650; letter-spacing: -.03em; }
 .ns-home-layers p { min-height: 4.7em; margin-top: 6px; color: var(--home-muted); line-height: 1.55; font-size: 15px; }
 .ns-home-layers a { margin-top: 6px; }
+.ns-home-dataset { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 30px; padding-top: 24px; }
+.ns-home-dataset h3 { font-size: 20px; font-weight: 650; }
+.ns-home-dataset p { margin-top: 4px; color: var(--home-muted); font-size: 15px; }
+.ns-home-dataset a { min-height: 44px; border-radius: 8px; }
 .ns-home-close { padding-block: clamp(39px, 6vw, 80px); border-top: 1px solid var(--home-line); background: linear-gradient(112deg, #111b35, #171732); }
 .ns-home-close .ns-home-wrap { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 @media (max-width: 720px) {

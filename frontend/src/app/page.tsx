@@ -1,52 +1,65 @@
 import Link from 'next/link';
-import { ArrowUpRight, BrainCircuit, Database, ScanLine, Workflow } from 'lucide-react';
-import { DemoCTA, SiteFrame } from '../components/marketing/site-chrome';
+import { ArrowDown, ArrowRight, Boxes, BrainCircuit, ScanLine } from 'lucide-react';
+import { SiteFrame } from '../components/marketing/site-chrome';
 import { WarehouseTour } from '../components/marketing/warehouse-tour';
 
-const architecture = [
-  { title: 'Capture', description: 'YOLO detects products in images. EasyOCR reads batch and expiry labels for review at receiving.', href: '/technology#vision', icon: ScanLine },
-  { title: 'Connect', description: 'FastAPI connects inventory events, stock records and warehouse locations to the digital twin.', href: '/platform#inventory', icon: Database },
-  { title: 'Decide', description: 'Forecasts, reorder models and specialist agents flag demand shifts, low stock and batches approaching expiry.', href: '/ai-agents', icon: BrainCircuit },
-  { title: 'Execute', description: 'The simulator tests pick paths, dispatch and replenishment. The team can review those decisions in the workspace.', href: '/solutions', icon: Workflow },
+const layers = [
+  {
+    title: 'Capture the event',
+    description: 'Barcode lookup and label reading turn a receiving scan into a batch record with a SKU and expiry date.',
+    href: '/technology#vision',
+    icon: ScanLine,
+  },
+  {
+    title: 'Update the floor',
+    description: 'FastAPI connects stock records, rack locations and simulated sensor events to the digital twin.',
+    href: '/platform#inventory',
+    icon: Boxes,
+  },
+  {
+    title: 'Plan the next move',
+    description: 'Forecasts and warehouse rules help teams spot shortages, prioritize batches and review the next action.',
+    href: '/ai-agents',
+    icon: BrainCircuit,
+  },
 ];
 
 export default function Home() {
   return (
     <SiteFrame>
-      <WarehouseTour />
-      <section className="ns-section ns-review-example" aria-labelledby="example-heading">
-        <div className="ns-container ns-review-example-grid">
-          <div className="ns-review-intro">
-            <h2 id="example-heading">Which batch ships first?</h2>
-            <p>When two batches contain the same product, the picking simulator uses first-expired, first-out. It prioritizes the eligible batch with the nearer expiry date.</p>
-            <Link href="#tour-dispatch">See the dispatch workflow <ArrowUpRight size={16} aria-hidden="true" /></Link>
+      <div className="ns-home">
+        <section className="ns-home-intro" aria-labelledby="home-heading">
+          <div className="ns-home-wrap">
+            <p className="ns-home-product">NeuroStackX OS</p>
+            <h1 id="home-heading">See the whole <br className="ns-home-break" /><em>warehouse.</em></h1>
+            <p className="ns-home-lead">Explore how receiving, stock, expiry and dispatch work together in a simulated warehouse.</p>
+            <div className="ns-home-actions">
+              <a className="ns-button ns-home-primary" href="#warehouse-model">Explore the warehouse <ArrowDown size={17} aria-hidden="true" /></a>
+              <Link className="ns-home-link" href="/login">Open workspace <ArrowRight size={17} aria-hidden="true" /></Link>
+            </div>
           </div>
-          <figure className="ns-review-card">
-            <figcaption>Example order · 6 packs of biscuits</figcaption>
-            <dl>
-              <div><dt>Batch A</dt><dd>8 packs · expires in 4 days</dd></div>
-              <div><dt>Batch B</dt><dd>20 packs · expires in 12 days</dd></div>
-            </dl>
-            <p><strong>Pick 6 from Batch A</strong><span>2 packs remain in the earlier batch.</span></p>
-          </figure>
-        </div>
-      </section>
-      <section className="ns-section ns-section-alt ns-tour-architecture" aria-labelledby="architecture-heading">
-        <div className="ns-container">
-          <div className="ns-section-heading">
-            <div><p className="ns-kicker"><span aria-hidden="true" /> How we built it</p><h2 id="architecture-heading">One connected system.</h2></div>
-            <p>Receiving, stock checks, picking and dispatch can each leave their own records. NeuroStack connects those records so teams can trace what happened and decide what comes next.</p>
-          </div>
-          <div className="ns-capabilities">
-            {architecture.map(({ title, description, href, icon: Icon }) => (
-              <Link href={href} className="ns-capability" key={title}>
-                <Icon size={25} aria-hidden="true" /><h3>{title}</h3><p>{description}</p><ArrowUpRight size={19} aria-hidden="true" />
-              </Link>
+        </section>
+        <WarehouseTour />
+        <section className="ns-home-build ns-home-wrap" id="how-it-works" aria-labelledby="home-build-heading">
+          <h2 id="home-build-heading">How we built it</h2>
+          <ol className="ns-home-layers">
+            {layers.map(({ title, description, href, icon: Icon }) => (
+              <li key={title}>
+                <Icon size={23} aria-hidden="true" />
+                <h3>{title}</h3>
+                <p>{description}</p>
+                <Link href={href} aria-label={`Learn more: ${title}`}>Learn more <ArrowRight size={15} aria-hidden="true" /></Link>
+              </li>
             ))}
+          </ol>
+        </section>
+        <section className="ns-home-close" aria-labelledby="home-close-heading">
+          <div className="ns-home-wrap">
+            <h2 id="home-close-heading">Explore the workspace</h2>
+            <Link className="ns-button ns-home-primary" href="/request-demo">Request a demo <ArrowRight size={17} aria-hidden="true" /></Link>
           </div>
-        </div>
-      </section>
-      <DemoCTA />
+        </section>
+      </div>
     </SiteFrame>
   );
 }

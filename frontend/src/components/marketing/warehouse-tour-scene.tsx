@@ -152,8 +152,8 @@ function Cart({ cartRef, color, at }: { cartRef: RefObject<Group|null>; color:st
   </group>;
 }
 
-function Warehouse({ progress, onDraw, paused }: {
-  progress:RefObject<number>; onDraw:(invalidate:(()=>void)|null)=>void; paused:boolean;
+function Warehouse({ progress, onDraw, reducedMotion }: {
+  progress:RefObject<number>; onDraw:(invalidate:(()=>void)|null)=>void; reducedMotion:boolean;
 }) {
   const invalidate=useThree(state=>state.invalidate);
   const cartA=useRef<Group>(null), cartB=useRef<Group>(null), cartC=useRef<Group>(null);
@@ -164,12 +164,12 @@ function Warehouse({ progress, onDraw, paused }: {
     onDraw(invalidate);
     invalidate();
     return ()=>onDraw(null);
-  },[onDraw,invalidate,paused]);
+  },[onDraw,invalidate,reducedMotion]);
 
   useFrame(({camera, size},delta)=>{
     const motion=motionState.current;
-    const aim=paused?motion.smooth:progress.current;
-    motion.smooth=MathUtils.damp(motion.smooth,aim,8,Math.min(delta,.08));
+    const aim=progress.current;
+    motion.smooth=reducedMotion?aim:MathUtils.damp(motion.smooth,aim,8,Math.min(delta,.08));
     const t=Math.min(motion.smooth/5,1);
     cameraPath.getPoint(t,motion.camera);
     targetPath.getPoint(t,motion.focus);
@@ -201,7 +201,7 @@ function Warehouse({ progress, onDraw, paused }: {
       beaconMaterial.current.emissive.set(phases[phase]);
     }
     motion.previous=phase;
-    if(!paused && Math.abs(aim-motion.smooth)>.002) invalidate();
+    if(!reducedMotion && Math.abs(aim-motion.smooth)>.002) invalidate();
   });
   return <>
     <ambientLight intensity={1.25} />
@@ -236,11 +236,11 @@ function Warehouse({ progress, onDraw, paused }: {
   </>;
 }
 
-export default function WarehouseTourScene({progress,onDraw,paused,onReady}: {
-  progress:RefObject<number>; onDraw:(invalidate:(()=>void)|null)=>void; paused:boolean; onReady:()=>void;
+export default function WarehouseTourScene({progress,onDraw,reducedMotion,onReady}: {
+  progress:RefObject<number>; onDraw:(invalidate:(()=>void)|null)=>void; reducedMotion:boolean; onReady:()=>void;
 }) {
   return <Canvas dpr={[1,1.55]} frameloop="demand" camera={{position:views[0],fov:37,near:.1,far:180}}
     gl={{alpha:true,antialias:true,powerPreference:'low-power'}} onCreated={onReady}>
-    <Warehouse progress={progress} onDraw={onDraw} paused={paused} />
+    <Warehouse progress={progress} onDraw={onDraw} reducedMotion={reducedMotion} />
   </Canvas>;
 }

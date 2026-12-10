@@ -27,16 +27,16 @@ async function main() {
     const pageErrors = [];
     desktop.on('pageerror', error => pageErrors.push(error.message));
     await desktop.goto(baseURL);
-    await desktop.getByRole('heading', { name: /From receiving\s*to dispatch\./ }).waitFor();
-    await desktop.locator('.ns-tour-poster').evaluate(img => img.decode());
+    await desktop.getByRole('heading', { name: /See the whole\s*warehouse\./ }).waitFor();
+    await desktop.locator('.ns-home-poster').evaluate(img => img.decode());
     await desktop.screenshot({ path: path.join(output, 'homepage-desktop.png'), fullPage: true, animations: 'disabled' });
     const desktopLoad = await desktop.evaluate(() => window.neuroLoadMetrics);
     await desktop.keyboard.press('Tab');
     assert.equal(await desktop.evaluate(() => document.activeElement.textContent.trim()), 'Skip to content');
-    await desktop.getByRole('link', { name: 'Explore the 3D tour' }).click();
-    await desktop.locator('.ns-tour-stage[data-chapter="1"]').waitFor();
-    await desktop.getByRole('navigation', { name: 'Warehouse tour chapters' }).getByRole('link', { name: 'Planning' }).click();
-    await desktop.locator('.ns-tour-stage[data-chapter="3"]').waitFor();
+    await desktop.getByRole('link', { name: 'Explore the warehouse' }).click();
+    await desktop.waitForURL('**/#warehouse-model');
+    await desktop.getByRole('group', { name: 'Warehouse views' }).getByRole('button', { name: 'Planning' }).click();
+    assert.equal(await desktop.getByRole('button', { name: 'Planning' }).getAttribute('aria-pressed'), 'true');
     await desktop.getByRole('heading', { name: 'Plan for the next shift.' }).waitFor();
 
     for (const route of ['/platform', '/solutions', '/technology', '/ai-agents', '/about', '/research', '/privacy', '/terms', '/contact', '/request-demo', '/forgot-password', '/reset-password']) {
@@ -164,7 +164,7 @@ async function main() {
     });
     await observeLoad(mobile);
     await mobile.goto(baseURL);
-    await mobile.locator('.ns-tour-poster').evaluate(img => img.decode());
+    await mobile.locator('.ns-home-poster').evaluate(img => img.decode());
     const metrics = await mobile.evaluate(() => ({
       width: innerWidth,
       pageWidth: document.documentElement.scrollWidth,
